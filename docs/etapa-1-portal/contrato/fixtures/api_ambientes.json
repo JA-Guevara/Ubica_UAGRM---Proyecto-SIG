@@ -1,0 +1,104 @@
+{
+  "type": "FeatureCollection",
+  "total": 2,
+  "features": [
+    {
+      "type": "Feature",
+      "id": "CAMPUS-RTT-TIT",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -63.190317,
+          -17.777439
+        ]
+      },
+      "properties": {
+        "codigo": "CAMPUS-RTT-TIT",
+        "nombre": "Dpto. de Títulos",
+        "alias": [
+          "Títulos"
+        ],
+        "tipo": {
+          "codigo": "OFICINA",
+          "nombre": "Oficina",
+          "categoria": "administrativo",
+          "color": "#1F6FEB"
+        },
+        "unidad": {
+          "codigo": "VICE-DICAA-TIT",
+          "sigla": "",
+          "nombre": "Títulos"
+        },
+        "edificio": {
+          "codigo": "CAMPUS-RTT",
+          "nombre": "Departamento de registros, trámites y títulos",
+          "alias": [
+            "Registros y trámites"
+          ]
+        },
+        "sede": {
+          "codigo": "CAMPUS",
+          "nombre": "Campus Universitario"
+        },
+        "piso": 0,
+        "piso_texto": "Planta baja",
+        "horario": "08:30 a 18:30",
+        "telefono": "",
+        "servicios": [
+          "Requisitos",
+          "Apostilla",
+          "Seguimiento de títulos"
+        ],
+        "url_ficha": "/oficina/CAMPUS-RTT-TIT/"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "M145-AE-OF",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -63.190423,
+          -17.778731
+        ]
+      },
+      "properties": {
+        "codigo": "M145-AE-OF",
+        "nombre": "Dpto. de Admisión Estudiantil",
+        "alias": [
+          "Admisión estudiantil"
+        ],
+        "tipo": {
+          "codigo": "OFICINA",
+          "nombre": "Oficina",
+          "categoria": "administrativo",
+          "color": "#1F6FEB"
+        },
+        "unidad": {
+          "codigo": "VICE-DICAA-AE",
+          "sigla": "AE",
+          "nombre": "Admisión Estudiantil"
+        },
+        "edificio": {
+          "codigo": "M145",
+          "nombre": "Modulo 145",
+          "alias": [
+            "Pabellón 145"
+          ]
+        },
+        "sede": {
+          "codigo": "CAMPUS",
+          "nombre": "Campus Universitario"
+        },
+        "piso": 0,
+        "piso_texto": "Planta baja",
+        "horario": "08:30 a 18:00",
+        "telefono": "3-334-0106",
+        "servicios": [
+          "Inscripción PSA/CUP"
+        ],
+        "url_ficha": "/oficina/M145-AE-OF/"
+      }
+    }
+  ]
+}

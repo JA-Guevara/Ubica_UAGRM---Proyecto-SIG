@@ -1,0 +1,20 @@
+{
+  "id": "O1.2",
+  "titulo": "Admin de Django con mapa, marca y roles",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/geodatos/admin.py",
+    "templates/admin/base_site.html",
+    "apps/geodatos/static/geodatos/admin.css",
+    "apps/geodatos/management/commands/crear_roles.py"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe manage.py check",
+    ".venv\\Scripts\\python.exe manage.py test apps.geodatos"
+  ]
+}

@@ -1,0 +1,57 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Administrar oficinas | UbicaUAGRM{% endblock %}
+
+{% block content %}
+<section class="manage-page">
+    <div class="manage-heading">
+        <div>
+            <p class="eyebrow">PANEL DE ADMINISTRACIÓN</p>
+            <h1>Oficinas del mapa</h1>
+            <p>Agrega ubicaciones y decide cuáles aparecen en el mapa público.</p>
+        </div>
+        <a class="button button-primary" href="{% url 'office_create' %}">+ Agregar oficina</a>
+    </div>
+    <div class="manage-summary">
+        <div><span>Total de oficinas</span><strong>{{ office_count }}</strong></div>
+        <div><span>Visibles en el mapa</span><strong>{{ published_count }}</strong></div>
+        <div><span>Pendientes de publicación</span><strong>{{ pending_count }}</strong></div>
+    </div>
+    <div class="manage-list">
+        <div class="manage-list-heading"><h2>Ubicaciones registradas</h2><span>{{ office_count }} en total</span></div>
+        {% for office in offices %}
+            <article class="manage-office">
+                <span class="manage-office-mark" aria-hidden="true">⌖</span>
+                <div class="manage-office-info">
+                    <h3>{{ office.name }}</h3>
+                    <p>{{ office.category|default:"Oficina universitaria" }}{% if office.address %} · {{ office.address }}{% endif %}</p>
+                    <small>{{ office.latitude }}, {{ office.longitude }}</small>
+                </div>
+                {% if office.is_published %}
+                    <span class="status-pill status-live">Publicada</span>
+                {% else %}
+                    <span class="status-pill status-draft">Borrador</span>
+                {% endif %}
+                <div class="manage-actions">
+                    <a class="text-action" href="{% url 'office_edit' office.id %}">Editar</a>
+                    <form method="post" action="{% url 'office_toggle_publish' office.id %}">
+                        {% csrf_token %}
+                        {% if office.is_published %}
+                            <button class="text-action text-danger" type="submit">Retirar</button>
+                        {% else %}
+                            <button class="text-action text-publish" type="submit">Publicar</button>
+                        {% endif %}
+                    </form>
+                </div>
+            </article>
+        {% empty %}
+            <div class="manage-empty">
+                <span class="empty-icon" aria-hidden="true">⌖</span>
+                <h3>Aún no hay oficinas registradas</h3>
+                <p>Agrega la primera oficina para comenzar a construir el mapa.</p>
+                <a class="button button-primary" href="{% url 'office_create' %}">Agregar primera oficina</a>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

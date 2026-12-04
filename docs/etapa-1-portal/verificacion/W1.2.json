@@ -1,0 +1,19 @@
+{
+  "id": "W1.2",
+  "titulo": "Portal público: mapa, búsqueda y tema",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/portal/views/publico.py",
+    "apps/portal/templates/portal/home.html",
+    "apps/portal/static/portal/map.js",
+    "apps/portal/static/portal/css/portal.css"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_publico"
+  ]
+}

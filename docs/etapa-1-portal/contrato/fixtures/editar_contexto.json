@@ -1,0 +1,30 @@
+{
+  "plantilla": "portal/ambiente_form.html",
+  "contexto": {
+    "ambiente": {
+      "codigo": "CAMPUS-RTT-TIT",
+      "nombre": "Dpto. de Títulos",
+      "publicado": true
+    },
+    "form_campos": [
+      "nombre",
+      "alias",
+      "tipo_ambiente",
+      "unidad",
+      "edificio",
+      "piso",
+      "horario",
+      "telefono",
+      "encargado",
+      "servicios",
+      "referencia",
+      "descripcion",
+      "verificado_en",
+      "publicado",
+      "lat",
+      "lon"
+    ],
+    "edificios_geojson": "FeatureCollection de los edificios del grupo con properties codigo, nombre y pisos (json_script id=edificios-data)"
+  },
+  "mensaje_al_guardar": "Los cambios de «Dpto. de Títulos» se guardaron."
+}

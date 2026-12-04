@@ -1,0 +1,33 @@
+{
+  "plantilla": "portal/ficha.html",
+  "contexto": {
+    "ambiente": {
+      "codigo": "CAMPUS-RTT-TIT",
+      "nombre": "Dpto. de Títulos",
+      "unidad": "Títulos",
+      "unidad_padre": "Dirección de Calidad Académica y Acreditación",
+      "edificio": "Registros y trámites",
+      "edificio_codigo": "CAMPUS-RTT",
+      "sede": "Campus Universitario",
+      "piso_texto": "Planta baja",
+      "horario": "08:30 a 18:30",
+      "telefono": "",
+      "encargado": "",
+      "referencia": "",
+      "servicios": [
+        "Requisitos",
+        "Apostilla",
+        "Seguimiento de títulos"
+      ],
+      "descripcion": "Coordina y controla la ejecución de las disposiciones del reglamento de titulaciones y certificaciones.",
+      "verificado_en": "2026-12-02",
+      "lat": -17.777439,
+      "lon": -63.190317,
+      "grupo": "Vicerrectorado (2)"
+    },
+    "url_qr": "/oficina/CAMPUS-RTT-TIT/qr.svg",
+    "url_qr_descarga": "/oficina/CAMPUS-RTT-TIT/qr.svg?descargar=1",
+    "url_mapa": "/?ambiente=CAMPUS-RTT-TIT",
+    "url_absoluta": "https://<host>/oficina/CAMPUS-RTT-TIT/"
+  }
+}

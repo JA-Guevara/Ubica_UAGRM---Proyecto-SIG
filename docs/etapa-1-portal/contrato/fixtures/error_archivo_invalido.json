@@ -1,0 +1,5 @@
+{
+  "codigo_salida": 1,
+  "codigo": "archivo_invalido",
+  "mensaje": "El archivo no tiene las capas «edificio» y «ambiente»."
+}

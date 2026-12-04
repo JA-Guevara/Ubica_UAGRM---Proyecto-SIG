@@ -1,0 +1,59 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}UbicaUAGRM{% endblock %}</title>
+    <script>
+        (function () {
+            try {
+                var tema = localStorage.getItem('ubica-tema');
+                if (tema === 'dark' || tema === 'light') {
+                    document.documentElement.setAttribute('data-theme', tema);
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (error) {}
+        }());
+    </script>
+    <link rel="stylesheet" href="{% static 'portal/css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'portal/css/base.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% block encabezado %}
+    <header class="encabezado">
+        <a class="brand" href="{% url 'home' %}" aria-label="UbicaUAGRM, inicio">
+            <img class="brand-seal" src="{% static 'portal/images/uagrm-escudo.svg' %}" alt="">
+            <span class="marca">
+                <strong>UbicaUAGRM</strong>
+                <small>Universidad Autónoma Gabriel René Moreno</small>
+            </span>
+        </a>
+        <nav class="nav" aria-label="Navegación principal">
+            {% if user.is_authenticated and user.is_staff %}
+                <a class="btn btn--sm btn--primario" href="{% url 'panel' %}">Ir al panel</a>
+            {% else %}
+                <a class="nav-link" href="{% url 'home' %}#portal">El portal</a>
+                <a class="btn btn--sm" href="{% url 'login' %}">Acceso del personal</a>
+            {% endif %}
+            <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar a tema oscuro">☼</button>
+        </nav>
+    </header>
+    {% endblock %}
+    <main>
+        {% if messages %}
+            <div class="message-stack" role="status">
+                {% for message in messages %}
+                    <p class="site-message">{{ message }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer"><span class="footer-mark">UbicaUAGRM</span> · Universidad Autónoma Gabriel René Moreno</footer>
+    <script src="{% static 'portal/js/theme.js' %}"></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "nombre": "Dpto. de Títulos",
+  "alias": "Títulos",
+  "tipo_ambiente": "OFICINA",
+  "unidad": "VICE-DICAA-TIT",
+  "edificio": "CAMPUS-RTT",
+  "piso": "0",
+  "horario": "08:30 a 18:30",
+  "telefono": "",
+  "encargado": "",
+  "servicios": "Requisitos; Apostilla; Seguimiento de títulos",
+  "referencia": "",
+  "descripcion": "Coordina y controla la ejecución de las disposiciones del reglamento de titulaciones y certificaciones.",
+  "verificado_en": "2026-12-02",
+  "publicado": "on",
+  "lat": "-17.777439",
+  "lon": "-63.190317"
+}

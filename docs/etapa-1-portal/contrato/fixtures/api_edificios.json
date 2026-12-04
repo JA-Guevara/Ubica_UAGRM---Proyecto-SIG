@@ -1,0 +1,51 @@
+{
+  "type": "FeatureCollection",
+  "total": 1,
+  "features": [
+    {
+      "type": "Feature",
+      "id": "M145",
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [
+                -63.190657,
+                -17.77867
+              ],
+              [
+                -63.190686,
+                -17.778814
+              ],
+              [
+                -63.19035,
+                -17.77887
+              ],
+              [
+                -63.190323,
+                -17.778729
+              ],
+              [
+                -63.190657,
+                -17.77867
+              ]
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "codigo": "M145",
+        "nombre": "Modulo 145",
+        "alias": [
+          "Pabellón 145"
+        ],
+        "uso": "servicios",
+        "pisos": 1,
+        "area_m2": 579.9,
+        "sede": "CAMPUS",
+        "ambientes_publicados": 1
+      }
+    }
+  ]
+}

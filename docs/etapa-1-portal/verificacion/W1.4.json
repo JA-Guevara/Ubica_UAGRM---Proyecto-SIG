@@ -1,0 +1,18 @@
+{
+  "id": "W1.4",
+  "titulo": "Acceso del personal",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/portal/views/acceso.py",
+    "apps/portal/templates/portal/login.html",
+    "apps/portal/static/portal/css/acceso.css"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_acceso"
+  ]
+}

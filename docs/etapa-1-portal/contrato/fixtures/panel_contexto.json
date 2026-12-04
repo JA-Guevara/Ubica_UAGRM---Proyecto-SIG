@@ -1,0 +1,43 @@
+{
+  "plantilla": "portal/dashboard.html",
+  "contexto": {
+    "grupo": {
+      "id": 5,
+      "codigo": "VICE2",
+      "tema": "Oficinas administrativas del Vicerrectorado (2)"
+    },
+    "es_administrador": false,
+    "resumen": {
+      "publicadas": 8,
+      "borradores": 2,
+      "sin_verificar": 1,
+      "edificios": 8,
+      "sedes": 3
+    },
+    "estado": "todas",
+    "q": "",
+    "conteo_estados": {
+      "todas": 10,
+      "publicadas": 8,
+      "borradores": 2
+    },
+    "ambientes": [
+      {
+        "codigo": "CAMPUS-RTT-TIT",
+        "nombre": "Dpto. de Títulos",
+        "edificio": "Registros y trámites",
+        "piso_texto": "Planta baja",
+        "verificado_en": "2026-12-02",
+        "publicado": true
+      },
+      {
+        "codigo": "CAMPUS-RTT-REG",
+        "nombre": "Dpto. de Registro y Trámites",
+        "edificio": "Registros y trámites",
+        "piso_texto": "Planta baja",
+        "verificado_en": null,
+        "publicado": false
+      }
+    ]
+  }
+}

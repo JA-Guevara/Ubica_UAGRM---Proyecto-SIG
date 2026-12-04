@@ -1,0 +1,153 @@
+import json
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib.messages import get_messages
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.geodatos.models import Ambiente
+from apps.geodatos.tests.datos import crear_datos_prueba
+
+
+class PanelTests(TestCase):
+    def setUp(self):
+        self.datos = crear_datos_prueba()
+        fixture_path = (
+            Path(settings.BASE_DIR)
+            / "docs"
+            / "etapa-1-portal"
+            / "contrato"
+            / "fixtures"
+            / "editar_peticion.json"
+        )
+        with fixture_path.open(encoding="utf-8") as fixture_file:
+            self.editar_peticion = json.load(fixture_file)
+
+    def _dato(self, *claves):
+        for clave in claves:
+            if clave in self.datos:
+                return self.datos[clave]
+        self.fail(f"crear_datos_prueba() no devolvió ninguna de estas claves: {claves}")
+
+    def _iniciar_como(self, usuario):
+        self.client.force_login(usuario)
+
+    def _ambiente(self, codigo):
+        return Ambiente.objects.get(codigo=codigo)
+
+    def test_sin_sesion_panel_redirige_a_acceso(self):
+        response = self.client.get(reverse("panel"))
+
+        self.assertRedirects(
+            response,
+            "/acceso/?next=/panel/",
+            fetch_redirect_response=False,
+        )
+
+    def test_editor_ve_solo_ambientes_de_su_grupo_y_resumen(self):
+        self._iniciar_como(self._dato("editor_vice"))
+
+        response = self.client.get(reverse("panel"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "CAMPUS-RTT-TIT")
+        self.assertContains(response, "M145-AE-OF")
+        self.assertContains(response, "CAMPUS-RTT-REG")
+        self.assertNotContains(response, "M145-OTRO-OF")
+        self.assertEqual(response.context["resumen"]["publicadas"], 2)
+        self.assertEqual(response.context["resumen"]["borradores"], 1)
+
+    def test_panel_filtra_por_estado_y_busqueda(self):
+        self._iniciar_como(self._dato("editor_vice"))
+
+        borradores = self.client.get(reverse("panel"), {"estado": "borradores"})
+        self.assertContains(borradores, "CAMPUS-RTT-REG")
+        self.assertNotContains(borradores, "CAMPUS-RTT-TIT")
+
+        por_nombre = self.client.get(reverse("panel"), {"q": "titulos"})
+        self.assertContains(por_nombre, "CAMPUS-RTT-TIT")
+        self.assertNotContains(por_nombre, "CAMPUS-RTT-REG")
+
+    def test_editor_publica_ambiente_de_su_grupo(self):
+        self._iniciar_como(self._dato("editor_vice"))
+        url = reverse("panel_publicacion", kwargs={"codigo": "CAMPUS-RTT-REG"})
+
+        response = self.client.post(url)
+
+        self.assertRedirects(response, reverse("panel"), fetch_redirect_response=False)
+        self.assertTrue(self._ambiente("CAMPUS-RTT-REG").publicado)
+        mensajes = [str(mensaje) for mensaje in get_messages(response.wsgi_request)]
+        self.assertTrue(
+            any("ahora está publicada en el mapa" in mensaje for mensaje in mensajes)
+        )
+
+    def test_editor_no_puede_publicar_ambiente_de_otro_grupo(self):
+        self._iniciar_como(self._dato("editor_vice"))
+        url = reverse("panel_publicacion", kwargs={"codigo": "M145-OTRO-OF"})
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "Esta oficina pertenece a otro grupo", status_code=403)
+
+    def test_editor_guarda_edicion_desde_fixture(self):
+        self._iniciar_como(self._dato("editor_vice"))
+        url = reverse("panel_editar", kwargs={"codigo": "CAMPUS-RTT-TIT"})
+
+        response = self.client.post(url, self.editar_peticion)
+
+        self.assertRedirects(response, reverse("panel"), fetch_redirect_response=False)
+        self.assertEqual(
+            self._ambiente("CAMPUS-RTT-TIT").nombre,
+            self.editar_peticion["nombre"],
+        )
+        mensajes = [str(mensaje) for mensaje in get_messages(response.wsgi_request)]
+        self.assertTrue(any("se guardaron" in mensaje for mensaje in mensajes))
+
+    def test_edicion_fuera_del_edificio_no_guarda_cambios(self):
+        self._iniciar_como(self._dato("editor_vice"))
+        ambiente = self._ambiente("CAMPUS-RTT-TIT")
+        estado_original = (ambiente.nombre, ambiente.piso, ambiente.publicado)
+        peticion = self.editar_peticion.copy()
+        peticion["lat"] = "-17.7776694"
+        peticion["lon"] = "-63.1900133"
+        url = reverse("panel_editar", kwargs={"codigo": "CAMPUS-RTT-TIT"})
+
+        response = self.client.post(url, peticion)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "37 m del edificio CAMPUS-RTT")
+        ambiente.refresh_from_db()
+        self.assertEqual(
+            (ambiente.nombre, ambiente.piso, ambiente.publicado),
+            estado_original,
+        )
+
+    def test_edicion_con_piso_fuera_de_rango_muestra_error(self):
+        self._iniciar_como(self._dato("editor_vice"))
+        peticion = self.editar_peticion.copy()
+        peticion["piso"] = "1"
+        url = reverse("panel_editar", kwargs={"codigo": "CAMPUS-RTT-TIT"})
+
+        response = self.client.post(url, peticion)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "usa un valor entre 0 y 0")
+
+    def test_administrador_ve_todos_los_ambientes(self):
+        administrador = self._dato("administrador", "admin", "superusuario")
+        self._iniciar_como(administrador)
+
+        response = self.client.get(reverse("panel"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Todos los grupos")
+        self.assertEqual(len(response.context["ambientes"]), 4)
+        for codigo in (
+            "CAMPUS-RTT-TIT",
+            "M145-AE-OF",
+            "CAMPUS-RTT-REG",
+            "M145-OTRO-OF",
+        ):
+            self.assertContains(response, codigo)

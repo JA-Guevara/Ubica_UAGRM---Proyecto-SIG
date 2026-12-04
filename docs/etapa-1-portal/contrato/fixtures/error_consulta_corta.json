@@ -1,0 +1,6 @@
+{
+  "error": {
+    "codigo": "consulta_corta",
+    "mensaje": "Escribe al menos 2 letras para buscar."
+  }
+}

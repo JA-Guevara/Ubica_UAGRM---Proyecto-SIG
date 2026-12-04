@@ -1,0 +1,28 @@
+{
+  "id": "O0.1",
+  "titulo": "Modelo de datos común, reglas y pruebas de datos",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "config/settings/base.py",
+    "apps/geodatos/models.py",
+    "apps/geodatos/migrations/0002_extensiones.py",
+    "apps/geodatos/migrations/0003_modelos.py",
+    "apps/geodatos/migrations/0004_catalogos.py",
+    "apps/geodatos/tests/__init__.py",
+    "apps/geodatos/tests/datos.py",
+    "apps/geodatos/tests/test_reglas.py",
+    "apps/geodatos/tests/test_modelos.py",
+    "apps/geodatos/tests/test_importar.py",
+    "apps/geodatos/tests/test_admin.py"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe manage.py check",
+    ".venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run",
+    ".venv\\Scripts\\python.exe manage.py test apps.geodatos.tests.test_reglas"
+  ]
+}

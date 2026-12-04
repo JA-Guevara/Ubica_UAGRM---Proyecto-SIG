@@ -1,0 +1,17 @@
+{
+  "id": "W1.1",
+  "titulo": "API del mapa y búsqueda",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/portal/selectors.py",
+    "apps/portal/views/api.py"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_api apps.portal.tests.test_contrato"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "W1.3",
+  "titulo": "Ficha pública con QR y página 404",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/portal/views/ficha.py",
+    "apps/portal/templates/portal/ficha.html",
+    "apps/portal/templates/404.html",
+    "apps/portal/static/portal/css/ficha.css",
+    "requirements/base.txt"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe -m pip install -r requirements.txt --quiet",
+    ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_ficha"
+  ]
+}

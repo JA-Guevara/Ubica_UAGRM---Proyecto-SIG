@@ -1,0 +1,17 @@
+{
+  "q": "titulos",
+  "total": 1,
+  "resultados": [
+    {
+      "codigo": "CAMPUS-RTT-TIT",
+      "nombre": "Dpto. de Títulos",
+      "subtitulo": "Títulos · Registros y trámites · Planta baja",
+      "categoria": "administrativo",
+      "color": "#1F6FEB",
+      "lat": -17.777439,
+      "lon": -63.190317,
+      "url_ficha": "/oficina/CAMPUS-RTT-TIT/",
+      "coincide_en": "nombre"
+    }
+  ]
+}

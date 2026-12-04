@@ -1,0 +1,6 @@
+{
+  "http": 302,
+  "redirige_a": "/panel/",
+  "mensaje_al_publicar": "«Dpto. de Títulos» ahora está publicada en el mapa.",
+  "mensaje_al_retirar": "«Dpto. de Títulos» ya no aparece en el mapa público."
+}

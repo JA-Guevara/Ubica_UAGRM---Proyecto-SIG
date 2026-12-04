@@ -1,0 +1,28 @@
+{
+  "id": "W0.1",
+  "titulo": "Rutas del portal y sistema visual con tema",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/portal/urls.py",
+    "apps/portal/views.py",
+    "apps/portal/views/__init__.py",
+    "apps/portal/views/publico.py",
+    "apps/portal/views/ficha.py",
+    "apps/portal/views/api.py",
+    "apps/portal/views/acceso.py",
+    "apps/portal/views/panel.py",
+    "apps/portal/templates/portal/base.html",
+    "apps/portal/static/portal/css/tokens.css",
+    "apps/portal/static/portal/css/base.css",
+    "apps/portal/static/portal/js/theme.js"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe manage.py check",
+    ".venv\\Scripts\\python.exe manage.py shell -c \"from django.urls import reverse; [reverse(n) for n in ('home','api_ambientes','api_edificios','api_buscar','login','logout','panel')]; [reverse(n, args=['X']) for n in ('ambiente_detalle','ambiente_qr','panel_publicacion','panel_editar')]; print('rutas ok')\""
+  ]
+}

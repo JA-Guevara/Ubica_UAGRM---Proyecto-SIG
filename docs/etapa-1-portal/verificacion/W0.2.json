@@ -1,0 +1,18 @@
+{
+  "id": "W0.2",
+  "titulo": "Formularios del portal y pruebas de aceptación de acceso y panel",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/portal/forms.py",
+    "apps/portal/tests/test_acceso.py",
+    "apps/portal/tests/test_panel.py"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe -m py_compile apps\\portal\\forms.py apps\\portal\\tests\\test_acceso.py apps\\portal\\tests\\test_panel.py"
+  ]
+}

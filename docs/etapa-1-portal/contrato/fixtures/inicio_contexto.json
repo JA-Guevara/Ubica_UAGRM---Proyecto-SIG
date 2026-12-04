@@ -1,0 +1,34 @@
+{
+  "plantilla": "portal/home.html",
+  "contexto": {
+    "total_publicados": 10,
+    "sedes": [
+      {
+        "codigo": "CAMPUS",
+        "nombre": "Campus Universitario",
+        "total": 8
+      },
+      {
+        "codigo": "CU",
+        "nombre": "Ciudad Universitaria",
+        "total": 1
+      },
+      {
+        "codigo": "MUSEO",
+        "nombre": "Museo de Historia Natural Noel Kempff Mercado",
+        "total": 1
+      }
+    ],
+    "categorias": [
+      {
+        "codigo": "administrativo",
+        "nombre": "Oficina administrativa",
+        "color": "#1F6FEB"
+      }
+    ],
+    "seleccion": "CAMPUS-RTT-TIT",
+    "url_api_ambientes": "/api/mapa/ambientes/",
+    "url_api_edificios": "/api/mapa/edificios/",
+    "url_api_buscar": "/api/buscar/"
+  }
+}

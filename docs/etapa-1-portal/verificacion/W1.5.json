@@ -1,0 +1,22 @@
+{
+  "id": "W1.5",
+  "titulo": "Panel de oficinas y edición con mapa",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/portal/forms.py",
+    "apps/portal/views/panel.py",
+    "apps/portal/templates/portal/dashboard.html",
+    "apps/portal/templates/portal/ambiente_form.html",
+    "apps/portal/templates/portal/office_form.html",
+    "apps/portal/static/portal/css/panel.css",
+    "apps/portal/static/portal/js/panel.js"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_panel apps.portal.tests.test_acceso"
+  ]
+}

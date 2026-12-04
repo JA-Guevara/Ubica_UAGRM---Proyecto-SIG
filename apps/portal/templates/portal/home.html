@@ -1,0 +1,163 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}UbicaUAGRM | Mapa universitario{% endblock %}
+{% block body_class %}map-app-body{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<section class="map-app-shell" aria-label="Portal de ubicaciones de la UAGRM">
+    <div class="map-canvas" id="office-map" role="application" aria-label="Mapa interactivo de oficinas de la UAGRM"></div>
+
+    <aside class="app-sidebar">
+        <div class="app-brand">
+            <a class="app-brand-link" href="{% url 'home' %}" aria-label="UbicaUAGRM, inicio">
+                <span class="app-crest"><img src="{% static 'portal/images/uagrm-escudo.png' %}" alt=""></span>
+                <span class="app-brand-copy">
+                    <small>UNIVERSIDAD AUTÓNOMA</small>
+                    <strong>Gabriel René Moreno</strong>
+                </span>
+            </a>
+            <span class="app-brand-divider"></span>
+            <span class="app-name">UBICA<span>UAGRM</span></span>
+        </div>
+
+        <div class="sidebar-title">
+            <p class="eyebrow">PORTAL UNIVERSITARIO</p>
+            <h1>¿Dónde queda?</h1>
+            <p>Encuentra las oficinas de nuestra universidad.</p>
+        </div>
+
+        <label class="office-search-label" for="office-search">BUSCAR UNA OFICINA</label>
+        <div class="app-search-wrap">
+            <span aria-hidden="true">⌕</span>
+            <input id="office-search" class="office-search" type="search" placeholder="Ej.: biblioteca, becas..." autocomplete="off">
+            <kbd>⌕</kbd>
+        </div>
+
+        <div class="app-tabs" role="tablist" aria-label="Herramientas del mapa">
+            <button class="app-tab is-active" id="tab-explore" type="button" role="tab" aria-selected="true" aria-controls="panel-explore" data-panel-tab="panel-explore">Explorar</button>
+            <button class="app-tab" id="tab-nearby" type="button" role="tab" aria-selected="false" aria-controls="panel-nearby" data-panel-tab="panel-nearby">Cerca de mí</button>
+            <button class="app-tab" id="tab-data" type="button" role="tab" aria-selected="false" aria-controls="panel-data" data-panel-tab="panel-data">Datos</button>
+        </div>
+
+        <div class="sidebar-scroll">
+            <section class="tab-pane" id="panel-explore" role="tabpanel" aria-labelledby="tab-explore" data-panel-pane>
+                <div class="guide-card">
+                    <h2>¿Qué oficina necesitas encontrar?</h2>
+                    <p>Busca por nombre o área y selecciona una oficina para verla en el mapa.</p>
+                </div>
+                <div class="section-caption"><span>OFICINAS PUBLICADAS</span><span>{{ office_count }}</span></div>
+                <div class="office-list" id="office-list">
+                    {% for office in offices %}
+                        <button class="office-card" type="button" data-office-card data-office-id="{{ office.id }}" data-name="{{ office.name }}" data-category="{{ office.category }}" data-address="{{ office.address }}">
+                            <span class="office-card-mark" data-office-mark aria-hidden="true">⌖</span>
+                            <span class="office-card-copy">
+                                <strong>{{ office.name }}</strong>
+                                <small>{{ office.category|default:"Oficina universitaria" }}</small>
+                                {% if office.address %}<small>{{ office.address }}</small>{% endif %}
+                            </span>
+                            <span class="office-card-arrow" aria-hidden="true">↗</span>
+                        </button>
+                    {% empty %}
+                        <div class="sidebar-empty">
+                            <span aria-hidden="true">⌖</span>
+                            <strong>Aún no hay oficinas publicadas</strong>
+                            <p>Las ubicaciones aparecerán aquí cuando las agregue el administrador.</p>
+                        </div>
+                    {% endfor %}
+                </div>
+                <p class="no-search-results" id="no-search-results" hidden>No hay oficinas que coincidan con la búsqueda.</p>
+            </section>
+
+            <section class="tab-pane" id="panel-nearby" role="tabpanel" aria-labelledby="tab-nearby" data-panel-pane hidden>
+                <div class="guide-card">
+                    <p class="eyebrow">UBICACIÓN ACTUAL</p>
+                    <h2>Encuentra una oficina cerca de ti.</h2>
+                    <p>Comparte tu ubicación para centrar el mapa y calcular la oficina publicada más cercana.</p>
+                    <button class="location-button" id="locate-me" type="button"><span aria-hidden="true">⌖</span> Usar mi ubicación</button>
+                    <p class="location-status" id="location-status" role="status" aria-live="polite"></p>
+                </div>
+            </section>
+
+            <section class="tab-pane" id="panel-data" role="tabpanel" aria-labelledby="tab-data" data-panel-pane hidden>
+                <div class="guide-card">
+                    <p class="eyebrow">INFORMACIÓN DEL MAPA</p>
+                    <h2>Datos publicados</h2>
+                    <p>El mapa muestra únicamente las ubicaciones que la administración ha publicado.</p>
+                </div>
+                <div class="data-summary">
+                    <div><span>Oficinas en el mapa</span><strong>{{ office_count }}</strong></div>
+                    <div><span>Áreas con oficinas</span><strong>{{ area_count }}</strong></div>
+                </div>
+                <p class="data-note">Las ubicaciones y sus datos son mantenidos por la administración de UbicaUAGRM.</p>
+            </section>
+        </div>
+
+        <div class="sidebar-footer">
+            <span>UBICAUAGRM <i>·</i> SANTA CRUZ, BOLIVIA</span>
+            {% if user.is_staff %}
+                <a href="{% url 'dashboard' %}">Administrar</a>
+            {% else %}
+                <a href="{% url 'login' %}">Acceso administrador</a>
+            {% endif %}
+        </div>
+    </aside>
+
+    <div class="map-quick-controls" aria-label="Controles del mapa">
+        <button id="zoom-in" type="button" aria-label="Acercar mapa" title="Acercar">+</button>
+        <button id="zoom-out" type="button" aria-label="Alejar mapa" title="Alejar">−</button>
+        <span class="quick-control-divider"></span>
+        <button id="locate-map" type="button" aria-label="Centrar en mi ubicación" title="Centrar en mi ubicación">◎</button>
+        <button id="basemap-toggle" type="button" aria-label="Cambiar estilo del mapa" title="Cambiar estilo del mapa">◐</button>
+    </div>
+
+    <aside class="floating-insights" aria-label="Resumen de oficinas">
+        <section class="insight-card coverage-card">
+            <p class="insight-label">OFICINAS PUBLICADAS</p>
+            <div class="coverage-content">
+                <div class="coverage-number">
+                    <strong>{{ office_count }}</strong>
+                    <span>PUBLICADAS</span>
+                </div>
+                <p>{{ office_count }} oficina{% if office_count != 1 %}s{% endif %}<br>visible{% if office_count != 1 %}s{% endif %} en el mapa</p>
+            </div>
+            <div class="coverage-footer"><span>Áreas representadas</span><strong>{{ area_count }}</strong></div>
+        </section>
+
+        <section class="insight-card category-card">
+            <div class="insight-heading"><p class="insight-label">OFICINAS POR ÁREA</p><span>{{ categories|length }}</span></div>
+            <div class="category-stats">
+                {% for category in categories %}
+                    <div class="category-stat">
+                        <span class="category-stat-name">{{ category.label }}</span>
+                        <span class="category-stat-track"><i style="width: {{ category.percentage }}%" data-category-bar></i></span>
+                        <strong>{{ category.count }}</strong>
+                    </div>
+                {% empty %}
+                    <p class="category-empty">Los datos aparecerán cuando se publiquen oficinas.</p>
+                {% endfor %}
+            </div>
+        </section>
+    </aside>
+
+    <div class="map-legend">
+        <button class="legend-toggle" id="legend-toggle" type="button" aria-expanded="false" aria-controls="legend-content">
+            <span>Leyenda</span><span class="legend-caret" aria-hidden="true">⌄</span>
+        </button>
+        <div class="legend-content" id="legend-content" hidden>
+            <p>UBICACIONES</p>
+            <div id="legend-items"></div>
+        </div>
+    </div>
+</section>
+{{ map_offices|json_script:"office-map-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'portal/map.js' %}"></script>
+{% endblock %}

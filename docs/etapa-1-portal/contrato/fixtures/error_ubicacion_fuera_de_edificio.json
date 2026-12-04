@@ -1,0 +1,5 @@
+{
+  "codigo": "ubicacion_fuera_de_edificio",
+  "campo": "__all__",
+  "mensaje": "La ubicación está a 37 m del edificio CAMPUS-RTT; el máximo es 10 m. Mueve el punto dentro o junto al edificio."
+}

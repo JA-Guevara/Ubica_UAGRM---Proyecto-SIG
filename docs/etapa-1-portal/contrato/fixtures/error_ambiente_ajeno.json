@@ -1,0 +1,5 @@
+{
+  "http": 403,
+  "codigo": "ambiente_ajeno",
+  "mensaje": "Esta oficina pertenece a otro grupo; no puedes modificarla."
+}

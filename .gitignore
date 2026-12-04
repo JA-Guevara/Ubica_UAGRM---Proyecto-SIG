@@ -1,0 +1,12 @@
+# Entorno y configuración local (contiene contraseñas: NUNCA subir)
+.env
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Django
+db.sqlite3
+staticfiles/
+media/

@@ -1,0 +1,7 @@
+{
+  "http": 404,
+  "plantilla": "404.html",
+  "titulo": "No encontramos esa oficina",
+  "texto": "Puede que el enlace esté mal escrito o que la oficina ya no esté publicada.",
+  "enlace": "Volver al mapa"
+}

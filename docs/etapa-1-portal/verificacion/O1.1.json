@@ -1,0 +1,22 @@
+{
+  "id": "O1.1",
+  "titulo": "Cálculos al guardar e importador del GeoPackage",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/geodatos/models.py",
+    "apps/geodatos/services.py",
+    "apps/geodatos/management/__init__.py",
+    "apps/geodatos/management/commands/__init__.py",
+    "apps/geodatos/management/commands/importar_gpkg.py",
+    "data/vicerrectorado/unidades.json"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run",
+    ".venv\\Scripts\\python.exe manage.py test apps.geodatos.tests.test_reglas apps.geodatos.tests.test_modelos apps.geodatos.tests.test_importar"
+  ]
+}

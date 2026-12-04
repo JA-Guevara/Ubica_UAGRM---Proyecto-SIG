@@ -1,0 +1,21 @@
+{
+  "id": "W0.3",
+  "titulo": "Pruebas de aceptación del portal público y la API",
+  "repo": "UbicaUAGRM",
+  "rama_base": "main",
+  "shell": "PowerShell",
+  "permitidos": [
+    "apps/portal/tests.py",
+    "apps/portal/tests/__init__.py",
+    "apps/portal/tests/test_api.py",
+    "apps/portal/tests/test_contrato.py",
+    "apps/portal/tests/test_publico.py",
+    "apps/portal/tests/test_ficha.py"
+  ],
+  "tambien_permitidos": [
+    "docs/bitacora-agentes.md"
+  ],
+  "comandos": [
+    ".venv\\Scripts\\python.exe -m py_compile apps\\portal\\tests\\test_api.py apps\\portal\\tests\\test_contrato.py apps\\portal\\tests\\test_publico.py apps\\portal\\tests\\test_ficha.py"
+  ]
+}

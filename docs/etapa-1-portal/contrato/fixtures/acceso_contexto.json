@@ -1,0 +1,11 @@
+{
+  "plantilla": "portal/login.html",
+  "contexto": {
+    "form_campos": [
+      "username",
+      "password"
+    ],
+    "next": "/panel/"
+  },
+  "redirige_al_ingresar": "/panel/"
+}

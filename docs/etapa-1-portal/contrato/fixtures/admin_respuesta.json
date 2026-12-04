@@ -1,0 +1,18 @@
+{
+  "site_header": "UbicaUAGRM · Administración",
+  "site_title": "UbicaUAGRM",
+  "index_title": "Datos geográficos y usuarios",
+  "acciones_ambiente": [
+    "Publicar en el mapa",
+    "Retirar del mapa"
+  ],
+  "modelos": [
+    "Grupos de trabajo",
+    "Sedes",
+    "Edificios",
+    "Unidades",
+    "Tipos de ambiente",
+    "Ambientes",
+    "Perfiles de usuario"
+  ]
+}

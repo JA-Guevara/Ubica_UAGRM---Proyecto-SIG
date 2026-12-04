@@ -1,0 +1,2853 @@
+{
+  "META": {
+    "titulo": "Etapa 1 · CU-01 · Portal público, acceso del personal y administración",
+    "slug": "CU-01-portal",
+    "carpeta": "UbicaUAGRM/docs/etapa-1-portal",
+    "fecha": "2026-12-04",
+    "version": "1.1",
+    "alcance": "Portal público con el mapa de edificios y oficinas del Vicerrectorado (búsqueda, ficha con código QR, cerca de mí y tema claro u oscuro), inicio de sesión del personal y administración con el admin de Django (con mapa) y un panel propio de publicación, todo sobre el modelo de datos común en PostGIS",
+    "stack": "Django 6.1 + GeoDjango · PostgreSQL + PostGIS (Supabase) · plantillas Django + Leaflet 1.9.4 sin framework JS · segno (QR)",
+    "fuente": "Revisión del repo UbicaUAGRM (04/12/2026, 8 pruebas en verde sobre el modelo Office), modelo común Diseno-BD-SIG-UAGRM.docx v1.0, GeoPackage edificio_vicerrectorado.gpkg (8 edificios, 10 oficinas) y documento de requerimientos SIG UAGRM. Maqueta: docs/etapa-1-portal/maqueta/maqueta-CU-01.html",
+    "shell": "PowerShell",
+    "rama_base": "main",
+    "bitacora": "UbicaUAGRM/docs/bitacora-agentes.md",
+    "prefijo_commit": "[{agente}] {id}",
+    "sistema_visual": "Variables de apps/portal/static/portal/css/tokens.css: tema claro por defecto y oscuro con [data-theme=\"dark\"] en <html>. Marca: azul UAGRM #143560, vino #78213f, oro #d7b76b. Ningún color fijo fuera de tokens.css. Capturas de referencia en docs/etapa-1-portal/capturas/.",
+    "tareas_por_ola": true
+  },
+  "TRAZABILIDAD": {
+    "cu": "CU-01",
+    "nombre": "Consultar el mapa universitario y administrar sus datos",
+    "paquete": "Portal y administración",
+    "actores": [
+      "Visitante (sin cuenta)",
+      "Editor del grupo (cuenta staff)",
+      "Administrador (superusuario)"
+    ],
+    "precondicion": "Repo en git con rama main; .env con DB_* válido; GDAL/GEOS instalados (OSGeo4W); la base de pruebas se puede crear (ver diagnóstico).",
+    "rn": [
+      {
+        "id": "RN1",
+        "texto": "El portal muestra solo ambientes con publicado=True. La ficha de un ambiente no publicado o inexistente responde 404."
+      },
+      {
+        "id": "RN2",
+        "texto": "Toda geometría se guarda en WGS84 (SRID 4326). area_m2 y las distancias se calculan en metros con geography; nadie escribe area_m2 a mano."
+      },
+      {
+        "id": "RN3",
+        "texto": "codigo es único y solo admite A-Z, 0-9 y guion (^[A-Z0-9-]+$)."
+      },
+      {
+        "id": "RN4",
+        "texto": "Un ambiente con edificio debe quedar a 10 m o menos del polígono de su edificio. A más de 10 m se rechaza indicando la distancia redondeada en metros."
+      },
+      {
+        "id": "RN5",
+        "texto": "Solo cuentas activas con is_staff entran al panel (/panel/) y al admin (/admin/)."
+      },
+      {
+        "id": "RN6",
+        "texto": "Un editor solo ve, edita y publica ambientes de su grupo (PerfilUsuario.grupo). El superusuario ve y modifica todo."
+      },
+      {
+        "id": "RN7",
+        "texto": "piso va de 0 (planta baja) a pisos − 1 del edificio."
+      },
+      {
+        "id": "RN8",
+        "texto": "El tema claro u oscuro se recuerda por navegador; si no hay elección, sigue la preferencia del sistema y, si no la hay, es claro."
+      }
+    ],
+    "flujos": [
+      {
+        "id": "F1a",
+        "texto": "La búsqueda no encuentra nada: se muestra el estado vacío con sugerencia."
+      },
+      {
+        "id": "F1b",
+        "texto": "Consulta de menos de 2 caracteres: no se consulta al servidor (la API responde 400 consulta_corta)."
+      },
+      {
+        "id": "F2a",
+        "texto": "El visitante niega o no tiene ubicación: aviso y el mapa sigue usable."
+      },
+      {
+        "id": "F3a",
+        "texto": "Credenciales inválidas: mensaje genérico, sin revelar si el usuario existe."
+      },
+      {
+        "id": "F3b",
+        "texto": "Cuenta sin is_staff o inactiva: mensaje de cuenta sin permiso y no se inicia sesión."
+      },
+      {
+        "id": "F4a",
+        "texto": "Un editor intenta publicar o editar un ambiente de otro grupo: 403 ambiente_ajeno."
+      },
+      {
+        "id": "F5a",
+        "texto": "La nueva ubicación queda a más de 10 m del edificio: el formulario se rechaza con la distancia."
+      },
+      {
+        "id": "F5b",
+        "texto": "Piso fuera de rango: el formulario se rechaza con piso_invalido."
+      },
+      {
+        "id": "F6a",
+        "texto": "La API del mapa falla: el mapa muestra el error y un botón Reintentar."
+      }
+    ],
+    "requisitos": [
+      {
+        "id": "RF-03",
+        "texto": "Simbología por categoría y leyenda generada sola"
+      },
+      {
+        "id": "RF-17",
+        "texto": "Búsqueda de texto con respuesta en texto y punto marcado en el mapa"
+      },
+      {
+        "id": "RF-21",
+        "texto": "Identificar: clic en una entidad abre su ficha"
+      },
+      {
+        "id": "RF-22",
+        "texto": "Entidad más cercana a mi ubicación"
+      },
+      {
+        "id": "RF-27",
+        "texto": "Interfaz adaptable a celular"
+      },
+      {
+        "id": "RF-28",
+        "texto": "Código QR por oficina que abre su ficha (ítem 21)"
+      },
+      {
+        "id": "RF-30",
+        "texto": "Inicio de sesión con roles; el visitante entra sin cuenta"
+      },
+      {
+        "id": "RF-31",
+        "texto": "Gestión de usuarios y grupos por el administrador"
+      },
+      {
+        "id": "RF-02",
+        "texto": "Importar capas desde GeoPackage"
+      },
+      {
+        "id": "RNF-01",
+        "texto": "WGS84 y distancias en metros"
+      },
+      {
+        "id": "RNF-07",
+        "texto": "Seguridad: sesión, permisos por grupo, sin secretos en el código"
+      }
+    ]
+  },
+  "DIAGNOSTICO": [
+    {
+      "estado": "bloq",
+      "titulo": "El repo no está en git",
+      "detalle": "verificar.py compara contra la rama main. Antes de la Ola 0, en la raíz de UbicaUAGRM: git init -b main; git add -A; git commit -m \"Base del proyecto y paquete CU-01\". El .env queda fuera por .gitignore."
+    },
+    {
+      "estado": "ok",
+      "titulo": "Estructura y configuración",
+      "detalle": "config/settings (base, dev, prod), config/env.py con DB_* y detección de OSGeo4W, apps core/geodatos/portal, comandos verificar y proteger_tablas. Probado con PostGIS 3.4: migrate activa PostGIS y las 8 pruebas actuales pasan."
+    },
+    {
+      "estado": "warn",
+      "titulo": "GDAL/GEOS en Windows",
+      "detalle": "GeoDjango no arranca sin OSGeo4W. Confirmar con manage.py verificar antes de la Ola 0."
+    },
+    {
+      "estado": "warn",
+      "titulo": "Base de pruebas",
+      "detalle": "manage.py test crea test_postgres. Supuesto no verificado: el rol postgres de Supabase puede crear bases. Si falla, usar un PostGIS local (imagen postgis/postgis) solo para pruebas cambiando DB_* en .env; no cambia el código."
+    },
+    {
+      "estado": "info",
+      "titulo": "Datos de la capa 5",
+      "detalle": "data/vicerrectorado/edificio_vicerrectorado.gpkg: capas edificio (8 MultiPolygon) y ambiente (10 Point), grupo_id 5, todos los puntos dentro de su edificio. Errores de origen: «resgistros», «Kempf» y uso con mayúsculas (el importador normaliza uso a minúsculas; los textos se corrigen en QGIS o en el admin)."
+    },
+    {
+      "estado": "info",
+      "titulo": "Subconjunto del modelo común",
+      "detalle": "Este CU implementa grupo, sede, edificio, unidad, tipo_ambiente y ambiente (más publicado, propio del portal) y PerfilUsuario. punto_interes, area, via y foto van en el siguiente CU."
+    },
+    {
+      "estado": "warn",
+      "titulo": "Modelo Office",
+      "detalle": "Se reemplaza por Ambiente. Sigue en el código hasta la Ola 2 (Q2.1), que lo elimina con la migración 0003_eliminar_office. Ninguna vista nueva lo usa."
+    },
+    {
+      "estado": "info",
+      "titulo": "Prueba de reglas en la misma tarea",
+      "detalle": "test_reglas.py la escribe y la pasa O0.1 a propósito: las reglas RN3, RN4, RN6 y RN7 son parte del contrato que A2 y A3 necesitan desde la Ola 1. Las pruebas de comportamiento (test_modelos, test_importar, test_admin y las del portal) sí fallan hasta la Ola 1."
+    },
+    {
+      "estado": "info",
+      "titulo": "Fusión entre olas",
+      "detalle": "Al terminar cada ola se fusionan las ramas de los agentes en main antes de empezar la siguiente. Dentro de una ola nadie toca archivos de otro agente."
+    },
+    {
+      "estado": "info",
+      "titulo": "Guía del repo",
+      "detalle": "Se creó UbicaUAGRM/CLAUDE.md con estructura, comandos y reglas transversales; el paquete no las repite."
+    },
+    {
+      "estado": "info",
+      "titulo": "Coordinación con el Grupo 16",
+      "detalle": "El Grupo 16 (Vicerrectorado 1) mapea oficinas parecidas con otro esquema. No bloquea este CU; el alcance se confirma con el docente."
+    }
+  ],
+  "REGLAS": [
+    "No crees carpetas ni copias paralelas: modifica los archivos que ya existen.",
+    "Ningún secreto en código, fixtures ni commits: solo nombres de variables del .env.",
+    "No ejecutes migrate, importar_gpkg ni proteger_tablas contra Supabase; las pruebas usan la base de pruebas que crea Django.",
+    "Los textos de interfaz se copian exactamente de esta tarea (ENMAQUETADO).",
+    "CSS nuevo solo con var(--…) de tokens.css; nada de colores hexadecimales sueltos.",
+    "Datos de la base pintados con JavaScript van con textContent; nunca innerHTML con datos.",
+    "GeoJSON en [lon, lat]; Leaflet en [lat, lon]; SRID 4326 siempre."
+  ],
+  "REPOS": [
+    {
+      "id": "ubica",
+      "carpeta": "UbicaUAGRM",
+      "guia": "UbicaUAGRM/CLAUDE.md",
+      "reglas": [
+        "Vistas delgadas: consultas en selectors.py, reglas en el modelo o services.py.",
+        "Las pruebas de cada app viven en su paquete tests/ y usan apps/geodatos/tests/datos.py."
+      ],
+      "suite": [
+        ".venv\\Scripts\\python.exe manage.py check",
+        ".venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run",
+        ".venv\\Scripts\\python.exe manage.py test apps"
+      ],
+      "tambien_permitidos": [
+        "docs/bitacora-agentes.md"
+      ]
+    }
+  ],
+  "AGENTES": [
+    {
+      "id": "A1",
+      "nombre": "Datos y administración",
+      "repo": "ubica",
+      "rama": "feat/cu-01-portal-A1",
+      "modelo": "potente"
+    },
+    {
+      "id": "A2",
+      "nombre": "Portal público",
+      "repo": "ubica",
+      "rama": "feat/cu-01-portal-A2",
+      "modelo": "intermedio"
+    },
+    {
+      "id": "A3",
+      "nombre": "Acceso y panel",
+      "repo": "ubica",
+      "rama": "feat/cu-01-portal-A3",
+      "modelo": "intermedio"
+    }
+  ],
+  "OLAS": [
+    {
+      "n": 0,
+      "titulo": "Contrato ejecutable",
+      "salida": "modelos y migraciones con catálogos, reglas RN3–RN7 en el modelo, rutas con nombre (stubs 501), tokens de diseño y base.html con selector de tema, y todas las pruebas de aceptación escritas"
+    },
+    {
+      "n": 1,
+      "titulo": "Implementación en paralelo",
+      "salida": "importador y admin con mapa (A1), API, portal y ficha con QR (A2), acceso y panel (A3), cada uno con sus pruebas en verde"
+    },
+    {
+      "n": 2,
+      "titulo": "Integración",
+      "salida": "Office retirado, CSS antiguo eliminado, README al día y suite completa en verde"
+    }
+  ],
+  "CONTRATO": {
+    "endpoints": [
+      {
+        "id": "E1",
+        "metodo": "GET",
+        "ruta": "/ (name=home)",
+        "permiso": "público",
+        "entrada": "?ambiente=<codigo> opcional (selecciona y centra)",
+        "salida": "HTML portal/home.html con el contexto de inicio_contexto",
+        "errores": []
+      },
+      {
+        "id": "E2",
+        "metodo": "GET",
+        "ruta": "/api/mapa/ambientes/ (name=api_ambientes)",
+        "permiso": "público",
+        "entrada": "?sede=<codigo> opcional",
+        "salida": "GeoJSON FeatureCollection de ambientes publicados + total",
+        "errores": []
+      },
+      {
+        "id": "E3",
+        "metodo": "GET",
+        "ruta": "/api/mapa/edificios/ (name=api_edificios)",
+        "permiso": "público",
+        "entrada": "—",
+        "salida": "GeoJSON FeatureCollection de edificios con al menos un ambiente publicado + total",
+        "errores": []
+      },
+      {
+        "id": "E4",
+        "metodo": "GET",
+        "ruta": "/api/buscar/ (name=api_buscar)",
+        "permiso": "público",
+        "entrada": "?q=<texto> (mínimo 2 caracteres, sin importar tildes ni mayúsculas)",
+        "salida": "JSON {q, total, resultados[]} con hasta 20 ambientes publicados",
+        "errores": [
+          "consulta_corta"
+        ]
+      },
+      {
+        "id": "E5",
+        "metodo": "GET",
+        "ruta": "/oficina/<codigo>/ (name=ambiente_detalle)",
+        "permiso": "público",
+        "entrada": "codigo en la URL",
+        "salida": "HTML portal/ficha.html con el contexto de ficha_contexto",
+        "errores": [
+          "ambiente_no_encontrado"
+        ]
+      },
+      {
+        "id": "E6",
+        "metodo": "GET",
+        "ruta": "/oficina/<codigo>/qr.svg (name=ambiente_qr)",
+        "permiso": "público",
+        "entrada": "codigo en la URL; ?descargar=1 opcional",
+        "salida": "image/svg+xml con el QR de la URL absoluta de la ficha; con descargar=1 agrega Content-Disposition attachment",
+        "errores": [
+          "ambiente_no_encontrado"
+        ]
+      },
+      {
+        "id": "E7",
+        "metodo": "GET/POST",
+        "ruta": "/acceso/ (name=login)",
+        "permiso": "público",
+        "entrada": "POST username, password, next",
+        "salida": "HTML portal/login.html; al ingresar redirige a next o a /panel/",
+        "errores": [
+          "credenciales_invalidas",
+          "cuenta_sin_permiso"
+        ]
+      },
+      {
+        "id": "E8",
+        "metodo": "POST",
+        "ruta": "/salir/ (name=logout)",
+        "permiso": "sesión iniciada",
+        "entrada": "csrf",
+        "salida": "302 a / con mensaje",
+        "errores": []
+      },
+      {
+        "id": "E9",
+        "metodo": "GET",
+        "ruta": "/panel/ (name=panel)",
+        "permiso": "staff (RN5); filtra por grupo (RN6)",
+        "entrada": "?estado=todas|publicadas|borradores, ?q=<texto>",
+        "salida": "HTML portal/dashboard.html con el contexto de panel_contexto",
+        "errores": [
+          "requiere_staff"
+        ]
+      },
+      {
+        "id": "E10",
+        "metodo": "POST",
+        "ruta": "/panel/ambientes/<codigo>/publicacion/ (name=panel_publicacion)",
+        "permiso": "staff + geodatos.publicar_ambiente + mismo grupo",
+        "entrada": "csrf",
+        "salida": "302 a /panel/ con mensaje; alterna publicado",
+        "errores": [
+          "requiere_staff",
+          "ambiente_ajeno",
+          "ambiente_no_encontrado"
+        ]
+      },
+      {
+        "id": "E11",
+        "metodo": "GET/POST",
+        "ruta": "/panel/ambientes/<codigo>/editar/ (name=panel_editar)",
+        "permiso": "staff + geodatos.change_ambiente + mismo grupo",
+        "entrada": "POST con los campos de editar_peticion",
+        "salida": "HTML portal/ambiente_form.html; si es válido, 302 a /panel/ con mensaje",
+        "errores": [
+          "requiere_staff",
+          "ambiente_ajeno",
+          "ambiente_no_encontrado",
+          "formulario_invalido",
+          "ubicacion_fuera_de_edificio",
+          "piso_invalido"
+        ]
+      },
+      {
+        "id": "E12",
+        "metodo": "GET",
+        "ruta": "/admin/ (Django admin)",
+        "permiso": "staff; editores limitados a su grupo en Ambiente",
+        "entrada": "—",
+        "salida": "Admin con marca UbicaUAGRM, mapa en edificios y ambientes, acciones Publicar y Retirar",
+        "errores": [
+          "requiere_staff"
+        ]
+      },
+      {
+        "id": "E13",
+        "metodo": "CLI",
+        "ruta": "manage.py importar_gpkg <ruta.gpkg> --grupo 5 --unidades <unidades.json> [--publicar]",
+        "permiso": "consola del servidor",
+        "entrada": "GeoPackage con capas edificio y ambiente",
+        "salida": "Resumen de creados y actualizados; idempotente por codigo",
+        "errores": [
+          "archivo_invalido"
+        ]
+      }
+    ],
+    "errores": [
+      {
+        "codigo": "consulta_corta",
+        "http": 400,
+        "cuando": "q tiene menos de 2 caracteres sin espacios"
+      },
+      {
+        "codigo": "ambiente_no_encontrado",
+        "http": 404,
+        "cuando": "codigo inexistente o, en el portal público, ambiente no publicado"
+      },
+      {
+        "codigo": "credenciales_invalidas",
+        "http": 200,
+        "cuando": "usuario o contraseña no coinciden (error del formulario de acceso)"
+      },
+      {
+        "codigo": "cuenta_sin_permiso",
+        "http": 200,
+        "cuando": "la cuenta existe y la contraseña es correcta, pero está inactiva o no es staff"
+      },
+      {
+        "codigo": "requiere_staff",
+        "http": 302,
+        "cuando": "sin sesión staff: redirige a /acceso/?next=<ruta>"
+      },
+      {
+        "codigo": "ambiente_ajeno",
+        "http": 403,
+        "cuando": "un editor actúa sobre un ambiente de otro grupo"
+      },
+      {
+        "codigo": "formulario_invalido",
+        "http": 200,
+        "cuando": "campos obligatorios vacíos o con formato incorrecto; se vuelve a mostrar el formulario con errores"
+      },
+      {
+        "codigo": "ubicacion_fuera_de_edificio",
+        "http": 200,
+        "cuando": "el punto queda a más de 10 m del edificio (RN4)"
+      },
+      {
+        "codigo": "piso_invalido",
+        "http": 200,
+        "cuando": "piso fuera de 0..pisos−1 (RN7)"
+      },
+      {
+        "codigo": "archivo_invalido",
+        "http": "CLI 1",
+        "cuando": "el GeoPackage no existe o no tiene las capas edificio y ambiente"
+      }
+    ],
+    "datos": [
+      {
+        "elemento": "Componentes PostGIS que usa el proyecto",
+        "detalle": "Extensión postgis (migración 0001): tipos geometry(Point|MultiPolygon, 4326), tabla spatial_ref_sys y funciones ST_*. GeoDjango crea un índice espacial GiST por cada campo geométrico (spatial_index=True, no se desactiva). Distancias y áreas en metros con cast a geography (ST_Distance, ST_Area). Extensión unaccent (migración 0002) para buscar sin tildes. La importación del GeoPackage usa GDAL (OSGeo4W) en el equipo, no en la base. Detalle en docs/00-fundamentos/postgis-componentes.md."
+      },
+      {
+        "elemento": "geodatos.Grupo",
+        "detalle": "id SmallInteger PK (1–22 = número del tema) · codigo único (VICE2) · tema · contacto (opcional). Catálogo cargado por migración."
+      },
+      {
+        "elemento": "geodatos.Sede",
+        "detalle": "codigo único (CAMPUS, CU, VALLECITO, MUSEO) · nombre · tipo (campus | sede_provincial | instalacion_externa) · municipio (Santa Cruz de la Sierra) · direccion · geom MultiPolygon 4326 null · area_m2 (calculada)."
+      },
+      {
+        "elemento": "geodatos.Edificio",
+        "detalle": "codigo único · nombre · alias ArrayField(text) · sede FK null · uso (academico | administrativo | servicios | deportivo | mixto) · pisos ≥ 1 · ascensor · descripcion · geom MultiPolygon 4326 null · centro Point (calculado, punto sobre la superficie) · area_m2 (calculada) · grupo FK · verificado_en · creado_en · actualizado_en."
+      },
+      {
+        "elemento": "geodatos.Unidad",
+        "detalle": "codigo único (padre-sigla: VICE-DICAA-TIT) · nombre · sigla · alias[] · tipo (autoridad | direccion | departamento | organo_especial | gremio | postgrado | facultad | carrera | instituto | centro) · padre FK self null · responsable · cargo_responsable · descripcion · servicios[] · correo · web · grupo FK."
+      },
+      {
+        "elemento": "geodatos.TipoAmbiente",
+        "detalle": "codigo único · nombre · categoria · color #RRGGBB · icono · orden · descripcion. Catálogo cargado por migración."
+      },
+      {
+        "elemento": "geodatos.Ambiente",
+        "detalle": "codigo único · nombre · alias[] · tipo_ambiente FK obligatorio · unidad FK null · edificio FK null · sede FK (si falta, la del edificio) · piso SmallInteger default 0 · referencia · encargado · telefono · horario · servicios[] · descripcion · verificado_en · publicado bool default False · geom Point 4326 obligatorio · grupo FK · creado_en · actualizado_en. Meta.permissions = [('publicar_ambiente', 'Puede publicar ambientes en el portal')]."
+      },
+      {
+        "elemento": "Ambiente: reglas del modelo (O0.1)",
+        "detalle": "clean(): RN4 con ST_Distance geography (mensaje «La ubicación está a {n} m del edificio {codigo}; el máximo es 10 m. Mueve el punto dentro o junto al edificio.») y RN7 (mensaje «El edificio {codigo} tiene {pisos} piso(s): usa un valor entre 0 y {pisos-1}.»). puede_editar(usuario) y AmbienteQuerySet.editables_por(usuario) (RN6). piso_texto: 0 → «Planta baja», n → «Piso n»."
+      },
+      {
+        "elemento": "Cálculos al guardar (O1.1)",
+        "detalle": "Edificio y Sede: area_m2 = ST_Area(geom::geography) redondeado a 2 decimales; Edificio.centro = punto sobre la superficie. Ambiente: sede = sede del edificio si viene vacía. Nadie escribe estos campos a mano."
+      },
+      {
+        "elemento": "geodatos.PerfilUsuario",
+        "detalle": "usuario OneToOne(AUTH_USER_MODEL) · grupo FK Grupo. Un editor sin perfil no ve ningún ambiente."
+      },
+      {
+        "elemento": "Roles",
+        "detalle": "Grupo de Django «Editores» con geodatos.view_*, geodatos.change_ambiente y geodatos.publicar_ambiente (comando crear_roles, O1.2). Administrador = is_superuser."
+      },
+      {
+        "elemento": "Catálogo de grupos (migración 0004)",
+        "detalle": "1 RECT1 · 2 RECT2 · 3 RECT3 · 4 VICE1 · 5 VICE2 · 6 ORGESP · 7 FUP · 8 POSG · 9 FAC · 10 CARR · 11 ACRED · 12 EXTINV · 13 DTIC · 14 LAB · 15 BIBLIO · 16 CENTROS · 17 KIOSCOS · 18 DEPORTE · 19 COMIDA · 20 PARQUEO · 21 MOVIL · 22 RUTAS. tema = texto del punto en el enunciado (5 = «Oficinas administrativas del Vicerrectorado (2)»)."
+      },
+      {
+        "elemento": "Catálogo de sedes (migración 0004)",
+        "detalle": "CAMPUS · Campus Universitario (campus) · CU · Ciudad Universitaria (campus) · VALLECITO · El Vallecito (campus) · MUSEO · Museo de Historia Natural Noel Kempff Mercado (instalacion_externa)."
+      },
+      {
+        "elemento": "Catálogo de tipos de ambiente (migración 0004)",
+        "detalle": "administrativo #1F6FEB: OFICINA, SECRETARIA, CAJA · academico #8250DF: AULA, LABORATORIO, BIBLIOTECA, AUDITORIO · investigacion_extension #CF222E: INVESTIGACION, EXTENSION, CENTRO_INTERNO · tecnologia #2DA44E: CPD, SALA_COMPUTO · servicios #BC4C00: KIOSCO, FOTOCOPIADORA, COMEDOR, GUARDERIA · salud_seguridad #DB2777: CONSULTORIO, ENFERMERIA (18 tipos)."
+      },
+      {
+        "elemento": "data/vicerrectorado/unidades.json",
+        "detalle": "10 unidades del grupo 5: VICE-RECTORADO Vicerrectorado (autoridad) · VICE-DICAA Dirección de Calidad Académica y Acreditación (direccion, padre VICE-RECTORADO) · VICE-DICAA-ESC Escalafón Docente · VICE-DICAA-AE Admisión Estudiantil · VICE-DICAA-REG Registro y Trámites · VICE-DICAA-TIT Títulos (departamento, padre VICE-DICAA) · VICE-DEDTE Educación a Distancia y Tecnología Educativa · VICE-DUBS Dirección Universitaria de Bienestar Social · VICE-DGP Dirección General de Posgrado · VICE-OV Orientación Vocacional (direccion, padre VICE-RECTORADO)."
+      },
+      {
+        "elemento": "Mapeo GeoPackage → modelos",
+        "detalle": "edificio: codigo, nombre, alias (texto → [alias]), sede (codigo), pisos, ascensor, descripcion, uso (en minúsculas), grupo_id. ambiente: codigo, nombre, alias, tipo (codigo de TipoAmbiente), unidad (codigo), edificio (codigo), piso, referencia, encargado, telefono, horario, servicios (texto separado por coma o punto y coma → lista), descripcion, verificado_en, grupo_id. Se actualiza por codigo (idempotente)."
+      },
+      {
+        "elemento": "Datos de prueba (apps/geodatos/tests/datos.py)",
+        "detalle": "crear_datos_prueba() crea: edificios M145 (MULTIPOLYGON (((-63.1906570 -17.7786697, -63.1906861 -17.7788142, -63.1903498 -17.7788697, -63.1903231 -17.7787287, -63.1906570 -17.7786697)))) y CAMPUS-RTT (MULTIPOLYGON (((-63.1904669 -17.7773348, -63.1906418 -17.7774181, -63.1905495 -17.7775973, -63.1904584 -17.7775516, -63.1904724 -17.7775279, -63.1902502 -17.7774262, -63.1903218 -17.7772863, -63.1904609 -17.7773464, -63.1904669 -17.7773348)))), ambos sede CAMPUS, grupo 5, pisos=1 y area_m2 fijada (579.9 y 706.4) porque el cálculo al guardar llega en O1.1; unidades VICE-RECTORADO, VICE-DICAA, VICE-DICAA-AE, VICE-DICAA-TIT, VICE-DICAA-REG; ambientes CAMPUS-RTT-TIT (publicado, POINT (-63.190317 -17.777439), servicios Requisitos/Apostilla/Seguimiento de títulos, horario 08:30 a 18:30), M145-AE-OF (publicado, POINT (-63.190423 -17.778731)), CAMPUS-RTT-REG (borrador, POINT (-63.190442 -17.777495)) del grupo 5 y M145-OTRO-OF (publicado, grupo 4, POINT (-63.190500 -17.778780)); todos los ambientes tipo OFICINA, sede CAMPUS y piso 0; CAMPUS-RTT-TIT y CAMPUS-RTT-REG en el edificio CAMPUS-RTT, M145-AE-OF y M145-OTRO-OF en M145; usuarios admin (superusuario), editor_vice (staff, perfil grupo 5) y editor_otro (staff, perfil grupo 4), ambos con los permisos geodatos.view_*, geodatos.change_ambiente y geodatos.publicar_ambiente asignados directamente (el grupo «Editores» lo crea crear_roles en O1.2), visitante (sin staff), inactivo (staff, is_active=False). La contraseña de prueba es la constante CLAVE_PRUEBA del módulo. Puntos de control: a 5 m de CAMPUS-RTT POINT (-63.1902273 -17.777464); a 37 m POINT (-63.1900133 -17.7776694)."
+      }
+    ],
+    "fixtures": {
+      "inicio_contexto": {
+        "endpoint": "E1",
+        "tipo": "respuesta",
+        "datos": {
+          "plantilla": "portal/home.html",
+          "contexto": {
+            "total_publicados": 10,
+            "sedes": [
+              {
+                "codigo": "CAMPUS",
+                "nombre": "Campus Universitario",
+                "total": 8
+              },
+              {
+                "codigo": "CU",
+                "nombre": "Ciudad Universitaria",
+                "total": 1
+              },
+              {
+                "codigo": "MUSEO",
+                "nombre": "Museo de Historia Natural Noel Kempff Mercado",
+                "total": 1
+              }
+            ],
+            "categorias": [
+              {
+                "codigo": "administrativo",
+                "nombre": "Oficina administrativa",
+                "color": "#1F6FEB"
+              }
+            ],
+            "seleccion": "CAMPUS-RTT-TIT",
+            "url_api_ambientes": "/api/mapa/ambientes/",
+            "url_api_edificios": "/api/mapa/edificios/",
+            "url_api_buscar": "/api/buscar/"
+          }
+        }
+      },
+      "api_ambientes": {
+        "endpoint": "E2",
+        "tipo": "respuesta",
+        "datos": {
+          "type": "FeatureCollection",
+          "total": 2,
+          "features": [
+            {
+              "type": "Feature",
+              "id": "CAMPUS-RTT-TIT",
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  -63.190317,
+                  -17.777439
+                ]
+              },
+              "properties": {
+                "codigo": "CAMPUS-RTT-TIT",
+                "nombre": "Dpto. de Títulos",
+                "alias": [
+                  "Títulos"
+                ],
+                "tipo": {
+                  "codigo": "OFICINA",
+                  "nombre": "Oficina",
+                  "categoria": "administrativo",
+                  "color": "#1F6FEB"
+                },
+                "unidad": {
+                  "codigo": "VICE-DICAA-TIT",
+                  "sigla": "",
+                  "nombre": "Títulos"
+                },
+                "edificio": {
+                  "codigo": "CAMPUS-RTT",
+                  "nombre": "Departamento de registros, trámites y títulos",
+                  "alias": [
+                    "Registros y trámites"
+                  ]
+                },
+                "sede": {
+                  "codigo": "CAMPUS",
+                  "nombre": "Campus Universitario"
+                },
+                "piso": 0,
+                "piso_texto": "Planta baja",
+                "horario": "08:30 a 18:30",
+                "telefono": "",
+                "servicios": [
+                  "Requisitos",
+                  "Apostilla",
+                  "Seguimiento de títulos"
+                ],
+                "url_ficha": "/oficina/CAMPUS-RTT-TIT/"
+              }
+            },
+            {
+              "type": "Feature",
+              "id": "M145-AE-OF",
+              "geometry": {
+                "type": "Point",
+                "coordinates": [
+                  -63.190423,
+                  -17.778731
+                ]
+              },
+              "properties": {
+                "codigo": "M145-AE-OF",
+                "nombre": "Dpto. de Admisión Estudiantil",
+                "alias": [
+                  "Admisión estudiantil"
+                ],
+                "tipo": {
+                  "codigo": "OFICINA",
+                  "nombre": "Oficina",
+                  "categoria": "administrativo",
+                  "color": "#1F6FEB"
+                },
+                "unidad": {
+                  "codigo": "VICE-DICAA-AE",
+                  "sigla": "AE",
+                  "nombre": "Admisión Estudiantil"
+                },
+                "edificio": {
+                  "codigo": "M145",
+                  "nombre": "Modulo 145",
+                  "alias": [
+                    "Pabellón 145"
+                  ]
+                },
+                "sede": {
+                  "codigo": "CAMPUS",
+                  "nombre": "Campus Universitario"
+                },
+                "piso": 0,
+                "piso_texto": "Planta baja",
+                "horario": "08:30 a 18:00",
+                "telefono": "3-334-0106",
+                "servicios": [
+                  "Inscripción PSA/CUP"
+                ],
+                "url_ficha": "/oficina/M145-AE-OF/"
+              }
+            }
+          ]
+        }
+      },
+      "api_edificios": {
+        "endpoint": "E3",
+        "tipo": "respuesta",
+        "datos": {
+          "type": "FeatureCollection",
+          "total": 1,
+          "features": [
+            {
+              "type": "Feature",
+              "id": "M145",
+              "geometry": {
+                "type": "MultiPolygon",
+                "coordinates": [
+                  [
+                    [
+                      [
+                        -63.190657,
+                        -17.77867
+                      ],
+                      [
+                        -63.190686,
+                        -17.778814
+                      ],
+                      [
+                        -63.19035,
+                        -17.77887
+                      ],
+                      [
+                        -63.190323,
+                        -17.778729
+                      ],
+                      [
+                        -63.190657,
+                        -17.77867
+                      ]
+                    ]
+                  ]
+                ]
+              },
+              "properties": {
+                "codigo": "M145",
+                "nombre": "Modulo 145",
+                "alias": [
+                  "Pabellón 145"
+                ],
+                "uso": "servicios",
+                "pisos": 1,
+                "area_m2": 579.9,
+                "sede": "CAMPUS",
+                "ambientes_publicados": 1
+              }
+            }
+          ]
+        }
+      },
+      "api_buscar": {
+        "endpoint": "E4",
+        "tipo": "respuesta",
+        "datos": {
+          "q": "titulos",
+          "total": 1,
+          "resultados": [
+            {
+              "codigo": "CAMPUS-RTT-TIT",
+              "nombre": "Dpto. de Títulos",
+              "subtitulo": "Títulos · Registros y trámites · Planta baja",
+              "categoria": "administrativo",
+              "color": "#1F6FEB",
+              "lat": -17.777439,
+              "lon": -63.190317,
+              "url_ficha": "/oficina/CAMPUS-RTT-TIT/",
+              "coincide_en": "nombre"
+            }
+          ]
+        }
+      },
+      "api_buscar_vacio": {
+        "endpoint": "E4",
+        "tipo": "respuesta",
+        "datos": {
+          "q": "biblioteca",
+          "total": 0,
+          "resultados": []
+        }
+      },
+      "error_consulta_corta": {
+        "endpoint": "E4",
+        "tipo": "error",
+        "datos": {
+          "error": {
+            "codigo": "consulta_corta",
+            "mensaje": "Escribe al menos 2 letras para buscar."
+          }
+        }
+      },
+      "ficha_contexto": {
+        "endpoint": "E5",
+        "tipo": "respuesta",
+        "datos": {
+          "plantilla": "portal/ficha.html",
+          "contexto": {
+            "ambiente": {
+              "codigo": "CAMPUS-RTT-TIT",
+              "nombre": "Dpto. de Títulos",
+              "unidad": "Títulos",
+              "unidad_padre": "Dirección de Calidad Académica y Acreditación",
+              "edificio": "Registros y trámites",
+              "edificio_codigo": "CAMPUS-RTT",
+              "sede": "Campus Universitario",
+              "piso_texto": "Planta baja",
+              "horario": "08:30 a 18:30",
+              "telefono": "",
+              "encargado": "",
+              "referencia": "",
+              "servicios": [
+                "Requisitos",
+                "Apostilla",
+                "Seguimiento de títulos"
+              ],
+              "descripcion": "Coordina y controla la ejecución de las disposiciones del reglamento de titulaciones y certificaciones.",
+              "verificado_en": "2026-12-02",
+              "lat": -17.777439,
+              "lon": -63.190317,
+              "grupo": "Vicerrectorado (2)"
+            },
+            "url_qr": "/oficina/CAMPUS-RTT-TIT/qr.svg",
+            "url_qr_descarga": "/oficina/CAMPUS-RTT-TIT/qr.svg?descargar=1",
+            "url_mapa": "/?ambiente=CAMPUS-RTT-TIT",
+            "url_absoluta": "https://<host>/oficina/CAMPUS-RTT-TIT/"
+          }
+        }
+      },
+      "error_ambiente_no_encontrado": {
+        "endpoint": "E5",
+        "tipo": "error",
+        "datos": {
+          "http": 404,
+          "plantilla": "404.html",
+          "titulo": "No encontramos esa oficina",
+          "texto": "Puede que el enlace esté mal escrito o que la oficina ya no esté publicada.",
+          "enlace": "Volver al mapa"
+        }
+      },
+      "qr_respuesta": {
+        "endpoint": "E6",
+        "tipo": "respuesta",
+        "datos": {
+          "content_type": "image/svg+xml",
+          "contenido_del_qr": "https://<host>/oficina/CAMPUS-RTT-TIT/",
+          "nombre_descarga": "QR-CAMPUS-RTT-TIT.svg"
+        }
+      },
+      "acceso_contexto": {
+        "endpoint": "E7",
+        "tipo": "respuesta",
+        "datos": {
+          "plantilla": "portal/login.html",
+          "contexto": {
+            "form_campos": [
+              "username",
+              "password"
+            ],
+            "next": "/panel/"
+          },
+          "redirige_al_ingresar": "/panel/"
+        }
+      },
+      "error_credenciales_invalidas": {
+        "endpoint": "E7",
+        "tipo": "error",
+        "datos": {
+          "codigo": "credenciales_invalidas",
+          "mensaje": "Usuario o contraseña incorrectos. Vuelve a intentarlo."
+        }
+      },
+      "error_cuenta_sin_permiso": {
+        "endpoint": "E7",
+        "tipo": "error",
+        "datos": {
+          "codigo": "cuenta_sin_permiso",
+          "mensaje": "Tu cuenta no tiene acceso al panel. Pide permisos al administrador del sistema."
+        }
+      },
+      "salir_respuesta": {
+        "endpoint": "E8",
+        "tipo": "respuesta",
+        "datos": {
+          "http": 302,
+          "redirige_a": "/",
+          "mensaje": "Cerraste sesión."
+        }
+      },
+      "panel_contexto": {
+        "endpoint": "E9",
+        "tipo": "respuesta",
+        "datos": {
+          "plantilla": "portal/dashboard.html",
+          "contexto": {
+            "grupo": {
+              "id": 5,
+              "codigo": "VICE2",
+              "tema": "Oficinas administrativas del Vicerrectorado (2)"
+            },
+            "es_administrador": false,
+            "resumen": {
+              "publicadas": 8,
+              "borradores": 2,
+              "sin_verificar": 1,
+              "edificios": 8,
+              "sedes": 3
+            },
+            "estado": "todas",
+            "q": "",
+            "conteo_estados": {
+              "todas": 10,
+              "publicadas": 8,
+              "borradores": 2
+            },
+            "ambientes": [
+              {
+                "codigo": "CAMPUS-RTT-TIT",
+                "nombre": "Dpto. de Títulos",
+                "edificio": "Registros y trámites",
+                "piso_texto": "Planta baja",
+                "verificado_en": "2026-12-02",
+                "publicado": true
+              },
+              {
+                "codigo": "CAMPUS-RTT-REG",
+                "nombre": "Dpto. de Registro y Trámites",
+                "edificio": "Registros y trámites",
+                "piso_texto": "Planta baja",
+                "verificado_en": null,
+                "publicado": false
+              }
+            ]
+          }
+        }
+      },
+      "publicacion_respuesta": {
+        "endpoint": "E10",
+        "tipo": "respuesta",
+        "datos": {
+          "http": 302,
+          "redirige_a": "/panel/",
+          "mensaje_al_publicar": "«Dpto. de Títulos» ahora está publicada en el mapa.",
+          "mensaje_al_retirar": "«Dpto. de Títulos» ya no aparece en el mapa público."
+        }
+      },
+      "error_ambiente_ajeno": {
+        "endpoint": "E10",
+        "tipo": "error",
+        "datos": {
+          "http": 403,
+          "codigo": "ambiente_ajeno",
+          "mensaje": "Esta oficina pertenece a otro grupo; no puedes modificarla."
+        }
+      },
+      "editar_contexto": {
+        "endpoint": "E11",
+        "tipo": "respuesta",
+        "datos": {
+          "plantilla": "portal/ambiente_form.html",
+          "contexto": {
+            "ambiente": {
+              "codigo": "CAMPUS-RTT-TIT",
+              "nombre": "Dpto. de Títulos",
+              "publicado": true
+            },
+            "form_campos": [
+              "nombre",
+              "alias",
+              "tipo_ambiente",
+              "unidad",
+              "edificio",
+              "piso",
+              "horario",
+              "telefono",
+              "encargado",
+              "servicios",
+              "referencia",
+              "descripcion",
+              "verificado_en",
+              "publicado",
+              "lat",
+              "lon"
+            ],
+            "edificios_geojson": "FeatureCollection de los edificios del grupo con properties codigo, nombre y pisos (json_script id=edificios-data)"
+          },
+          "mensaje_al_guardar": "Los cambios de «Dpto. de Títulos» se guardaron."
+        }
+      },
+      "editar_peticion": {
+        "endpoint": "E11",
+        "tipo": "peticion",
+        "datos": {
+          "nombre": "Dpto. de Títulos",
+          "alias": "Títulos",
+          "tipo_ambiente": "OFICINA",
+          "unidad": "VICE-DICAA-TIT",
+          "edificio": "CAMPUS-RTT",
+          "piso": "0",
+          "horario": "08:30 a 18:30",
+          "telefono": "",
+          "encargado": "",
+          "servicios": "Requisitos; Apostilla; Seguimiento de títulos",
+          "referencia": "",
+          "descripcion": "Coordina y controla la ejecución de las disposiciones del reglamento de titulaciones y certificaciones.",
+          "verificado_en": "2026-12-02",
+          "publicado": "on",
+          "lat": "-17.777439",
+          "lon": "-63.190317"
+        }
+      },
+      "error_ubicacion_fuera_de_edificio": {
+        "endpoint": "E11",
+        "tipo": "error",
+        "datos": {
+          "codigo": "ubicacion_fuera_de_edificio",
+          "campo": "__all__",
+          "mensaje": "La ubicación está a 37 m del edificio CAMPUS-RTT; el máximo es 10 m. Mueve el punto dentro o junto al edificio."
+        }
+      },
+      "error_piso_invalido": {
+        "endpoint": "E11",
+        "tipo": "error",
+        "datos": {
+          "codigo": "piso_invalido",
+          "campo": "piso",
+          "mensaje": "El edificio CAMPUS-RTT tiene 1 piso(s): usa un valor entre 0 y 0."
+        }
+      },
+      "admin_respuesta": {
+        "endpoint": "E12",
+        "tipo": "respuesta",
+        "datos": {
+          "site_header": "UbicaUAGRM · Administración",
+          "site_title": "UbicaUAGRM",
+          "index_title": "Datos geográficos y usuarios",
+          "acciones_ambiente": [
+            "Publicar en el mapa",
+            "Retirar del mapa"
+          ],
+          "modelos": [
+            "Grupos de trabajo",
+            "Sedes",
+            "Edificios",
+            "Unidades",
+            "Tipos de ambiente",
+            "Ambientes",
+            "Perfiles de usuario"
+          ]
+        }
+      },
+      "importar_respuesta": {
+        "endpoint": "E13",
+        "tipo": "respuesta",
+        "datos": {
+          "codigo_salida": 0,
+          "salida": "Unidades: 10 · Edificios: 8 creados, 0 actualizados · Ambientes: 10 creados, 0 actualizados · Publicados: 0"
+        }
+      },
+      "error_archivo_invalido": {
+        "endpoint": "E13",
+        "tipo": "error",
+        "datos": {
+          "codigo_salida": 1,
+          "codigo": "archivo_invalido",
+          "mensaje": "El archivo no tiene las capas «edificio» y «ambiente»."
+        }
+      }
+    },
+    "otros": [
+      "Tokens (tokens.css): --color-fondo, --color-superficie, --color-superficie-2, --color-borde, --color-texto, --color-texto-suave, --color-marca, --color-marca-fuerte, --color-marca-suave, --color-acento, --color-acento-suave, --color-oro, --color-exito(-suave), --color-alerta(-suave), --color-error(-suave), --color-foco, --mapa-edificio, --mapa-edificio-borde, --radio, --radio-sm, --sombra, --fuente, --fuente-marca. Valores claro y oscuro: copiar de la maqueta (bloques :root y [data-theme=dark]).",
+      "Clases compartidas (base.css): .encabezado, .marca, .nav, .btn, .btn--primario, .btn--icono, .btn--sm, .campo, .tarjeta, .pill, .pill--publicado, .pill--borrador, .pill--neutro, .alerta, .alerta--error, .icono. Cada pantalla agrega su propio CSS (portal.css, ficha.css, acceso.css, panel.css).",
+      "Tema: atributo data-theme en <html> con valores light o dark; clave localStorage «ubica-tema»; botón con data-accion=\"tema\" y aria-label «Cambiar a tema oscuro» o «Cambiar a tema claro»; un script mínimo en el <head> aplica el tema antes de pintar.",
+      "Mapas base del portal: OpenStreetMap (por defecto) y Esri World Imagery («Satélite»), con su atribución. Leaflet 1.9.4 desde unpkg como hoy.",
+      "La URL /?ambiente=<codigo> selecciona la oficina, abre su ventana y centra el mapa.",
+      "Fechas en la interfaz dd/mm/aaaa; en JSON, ISO (aaaa-mm-dd). Horario como texto libre.",
+      "La URL del QR es absoluta (request.build_absolute_uri) y apunta a la ficha."
+    ]
+  },
+  "PANTALLAS": [
+    {
+      "id": "P1-inicio",
+      "titulo": "Portal público · mapa y búsqueda",
+      "ruta": "/",
+      "proposito": "Que un visitante encuentre una oficina por nombre, sigla o trámite, la vea en el mapa y llegue a su ficha en dos clics.",
+      "roles": [
+        {
+          "rol": "Visitante",
+          "puede": "Buscar, filtrar por sede, ver el mapa, usar Cerca de mí, cambiar tema y abrir fichas"
+        },
+        {
+          "rol": "Personal con sesión",
+          "puede": "Lo mismo; el botón del encabezado dice «Ir al panel» en vez de «Acceso del personal»"
+        }
+      ],
+      "wireframe": "┌ [escudo] UbicaUAGRM · Universidad Autónoma Gabriel René Moreno      Mapa  Oficinas  [☼]  [Acceso del personal] ┐\n│ ┌ Lateral 400 px ──────────────┐ ┌ Mapa ──────────────────────────────────────────────────────────────┐ │\n│ │ ¿Qué oficina buscas?         │ │ [Mapa|Satélite]                                          [+][−]     │ │\n│ │ Oficinas del Vicerrectorado… │ │     polígonos de edificios + puntos por categoría       [◎]         │ │\n│ │ [⌕ Busca por oficina, sigla…]│ │            ┌ ventana de la oficina seleccionada ┐                    │ │\n│ │ (Todas·10)(Campus·8)(CU·1)…  │ │            │ nombre · unidad · edificio · horario│                   │ │\n│ │ 10 oficinas publicadas       │ │            │ [Ver ficha completa →]              │                   │ │\n│ │ • Dirección de Calidad…  ›   │ │ ┌ Leyenda ┐                       [2 oficinas fuera de esta vista] │ │\n│ │ • Dpto. de Títulos (sel.) ›  │ │ └─────────┘ escala 50 m                     © OpenStreetMap         │ │\n│ └──────────────────────────────┘ └────────────────────────────────────────────────────────────────────┘ │\n└──────────────────────────────────────────────────────────────────────────────────────────────────────────┘",
+      "componentes": [
+        {
+          "nombre": "Plantilla base (encabezado, mensajes, pie) a reescribir con la marca nueva",
+          "web_ruta": "UbicaUAGRM/apps/portal/templates/portal/base.html"
+        },
+        {
+          "nombre": "Portal actual: lateral con buscador, pestañas y lista; leyenda; controles",
+          "web_ruta": "UbicaUAGRM/apps/portal/templates/portal/home.html"
+        },
+        {
+          "nombre": "Lógica de mapa actual (Leaflet, marcadores, búsqueda local, cerca de mí, leyenda) a reescribir",
+          "web_ruta": "UbicaUAGRM/apps/portal/static/portal/map.js"
+        },
+        {
+          "nombre": "Escudo UAGRM",
+          "web_ruta": "UbicaUAGRM/apps/portal/static/portal/images/uagrm-escudo.png"
+        }
+      ],
+      "estados": [
+        {
+          "id": "cargando",
+          "muestra": "Lista con 5 filas en esqueleto y mapa con el fondo cargado; el buscador ya se puede usar",
+          "texto": "Cargando oficinas…"
+        },
+        {
+          "id": "datos",
+          "muestra": "Lista ordenada por nombre, edificios y puntos en el mapa, leyenda y contador por sede"
+        },
+        {
+          "id": "vacio",
+          "muestra": "No hay ninguna oficina publicada",
+          "texto": "Todavía no hay oficinas publicadas. Vuelve pronto."
+        },
+        {
+          "id": "error",
+          "muestra": "Mensaje sobre el mapa y en la lista, con botón",
+          "texto": "No se pudo cargar el mapa. [Reintentar]"
+        },
+        {
+          "id": "busqueda_sin_resultados",
+          "muestra": "F1a: mensaje en lugar de la lista",
+          "texto": "No encontramos oficinas para «{q}». Prueba con el nombre de la unidad o un trámite, por ejemplo «títulos» o «becas»."
+        },
+        {
+          "id": "consulta_corta",
+          "muestra": "F1b: ayuda bajo el buscador; no se llama a la API",
+          "texto": "Escribe al menos 2 letras para buscar."
+        },
+        {
+          "id": "seleccion",
+          "muestra": "Fila resaltada con borde --color-acento, punto con anillo y ventana abierta; con ?ambiente=<codigo> pasa al cargar"
+        },
+        {
+          "id": "ubicacion_denegada",
+          "muestra": "F2a: aviso breve sobre el mapa",
+          "texto": "No pudimos obtener tu ubicación. Revisa el permiso del navegador."
+        },
+        {
+          "id": "cerca_de_mi",
+          "muestra": "Punto azul con halo y la oficina más cercana seleccionada",
+          "texto": "La oficina más cercana es «{nombre}», a {distancia} en línea recta."
+        }
+      ],
+      "textos": [
+        {
+          "donde": "Título del lateral",
+          "texto": "¿Qué oficina buscas?"
+        },
+        {
+          "donde": "Subtítulo",
+          "texto": "Oficinas del Vicerrectorado en los predios de la UAGRM."
+        },
+        {
+          "donde": "Buscador (placeholder)",
+          "texto": "Busca por oficina, sigla o trámite (p. ej. títulos, becas)"
+        },
+        {
+          "donde": "Filtros por sede",
+          "texto": "Todas · {n} · Campus · {n} · Ciudad Universitaria · {n} · Museo · {n} (solo sedes con oficinas)"
+        },
+        {
+          "donde": "Contador",
+          "texto": "{n} oficinas publicadas · Ordenadas por nombre"
+        },
+        {
+          "donde": "Fila de resultado",
+          "texto": "{nombre} / {sigla o unidad} · {edificio} · {piso_texto} / Lun a vie · {horario}"
+        },
+        {
+          "donde": "Ventana del mapa",
+          "texto": "{nombre} / {unidad} / Edificio: {edificio} · {piso_texto} / Horario: Lun a vie · {horario} / Trámites: {servicios} / [Ver ficha completa →]"
+        },
+        {
+          "donde": "Selector de mapa base",
+          "texto": "Mapa · Satélite"
+        },
+        {
+          "donde": "Botón cerca de mí (aria-label)",
+          "texto": "Cerca de mí"
+        },
+        {
+          "donde": "Leyenda",
+          "texto": "Leyenda / Oficina administrativa / Edificio del Vicerrectorado / Tu ubicación"
+        },
+        {
+          "donde": "Aviso fuera de vista",
+          "texto": "{n} oficinas fuera de esta vista · Ver todas"
+        },
+        {
+          "donde": "Encabezado",
+          "texto": "UbicaUAGRM · Universidad Autónoma Gabriel René Moreno · Mapa · Oficinas · Acceso del personal"
+        },
+        {
+          "donde": "Título de la pestaña",
+          "texto": "UbicaUAGRM · Mapa de oficinas de la UAGRM"
+        }
+      ],
+      "responsivo": {
+        "web": "Lateral fijo de 400 px a la izquierda y mapa a pantalla completa; el lateral hace scroll propio.",
+        "movil": "Menos de 768 px: mapa arriba (≈ 50 % de alto) y hoja inferior con buscador y lista que se desliza; el encabezado muestra escudo, nombre, botón de tema y menú."
+      },
+      "endpoints": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "fixtures": [
+        "inicio_contexto",
+        "api_ambientes",
+        "api_edificios",
+        "api_buscar",
+        "api_buscar_vacio",
+        "error_consulta_corta"
+      ],
+      "captura": "docs/etapa-1-portal/capturas/inicio-claro.png · docs/etapa-1-portal/capturas/inicio-oscuro.png · docs/etapa-1-portal/capturas/inicio-movil.png",
+      "maqueta": "docs/etapa-1-portal/maqueta/maqueta-CU-01.html?p=inicio"
+    },
+    {
+      "id": "P2-ficha",
+      "titulo": "Ficha pública de la oficina",
+      "ruta": "/oficina/<codigo>/",
+      "proposito": "Mostrar todo lo que un visitante necesita para ir a una oficina, con una URL fija que el QR de la puerta abre en el celular (ítem 21).",
+      "roles": [
+        {
+          "rol": "Visitante",
+          "puede": "Ver datos, ubicación, compartir y descargar el QR"
+        }
+      ],
+      "wireframe": "Mapa › Oficinas › {nombre}\n{nombre} (h1)                                   [Ver en el mapa] [Compartir]\n{unidad padre} · Vicerrectorado\n┌ Datos de la oficina ─────────────┐ ┌ Ubicación ───────────┐\n│ Edificio · Piso · Horario ·       │ │ minimapa con edificio │\n│ Teléfono · Sede · Código          │ │ lat, lon · WGS84      │\n└───────────────────────────────────┘ └───────────────────────┘\n┌ Trámites y servicios ─────────────┐ ┌ Abre esta ficha en tu celular ┐\n│ (chips) + descripción             │ │ [QR]  texto  [Descargar QR]   │\n└───────────────────────────────────┘ └───────────────────────────────┘\nÚltima verificación en campo: dd/mm/aaaa · Datos del grupo {grupo}",
+      "componentes": [
+        {
+          "nombre": "Plantilla base y clases .tarjeta, .btn, .pill (base.css)",
+          "web_ruta": "UbicaUAGRM/apps/portal/templates/portal/base.html"
+        },
+        {
+          "nombre": "Escudo UAGRM",
+          "web_ruta": "UbicaUAGRM/apps/portal/static/portal/images/uagrm-escudo.png"
+        }
+      ],
+      "estados": [
+        {
+          "id": "datos",
+          "muestra": "Ficha completa con minimapa (Leaflet, sin controles de zoom con rueda) y QR"
+        },
+        {
+          "id": "cargando",
+          "muestra": "Solo el minimapa muestra su fondo mientras cargan las teselas; el resto es HTML del servidor"
+        },
+        {
+          "id": "vacio",
+          "muestra": "Campos sin dato",
+          "texto": "Sin teléfono registrado · Sin horario registrado · Sin trámites registrados"
+        },
+        {
+          "id": "error",
+          "muestra": "404 con la plantilla 404.html",
+          "texto": "No encontramos esa oficina. Puede que el enlace esté mal escrito o que la oficina ya no esté publicada. [Volver al mapa]"
+        },
+        {
+          "id": "sin_verificar",
+          "muestra": "Nota al pie cuando verificado_en es nulo",
+          "texto": "Esta oficina todavía no se verificó en campo."
+        },
+        {
+          "id": "compartido",
+          "muestra": "Tras pulsar Compartir sin Web Share: el enlace se copia",
+          "texto": "Enlace copiado."
+        }
+      ],
+      "textos": [
+        {
+          "donde": "Migas",
+          "texto": "Mapa › Oficinas › {nombre}"
+        },
+        {
+          "donde": "Botones",
+          "texto": "Ver en el mapa · Compartir · Descargar QR"
+        },
+        {
+          "donde": "Bloques",
+          "texto": "Datos de la oficina · Trámites y servicios · Ubicación · Abre esta ficha en tu celular"
+        },
+        {
+          "donde": "Etiquetas de datos",
+          "texto": "Edificio · Piso · Horario · Teléfono · Sede · Código"
+        },
+        {
+          "donde": "Texto del QR",
+          "texto": "Escanea el código o imprímelo para pegarlo en la puerta de la oficina."
+        },
+        {
+          "donde": "Pie",
+          "texto": "Última verificación en campo: {dd/mm/aaaa} · Datos del grupo {grupo}"
+        },
+        {
+          "donde": "Título de la pestaña",
+          "texto": "{nombre} · UbicaUAGRM"
+        }
+      ],
+      "responsivo": {
+        "web": "Dos columnas (contenido 1fr + 360 px).",
+        "movil": "Una columna: título, botones, datos, ubicación, QR y trámites."
+      },
+      "endpoints": [
+        "E5",
+        "E6"
+      ],
+      "fixtures": [
+        "ficha_contexto",
+        "error_ambiente_no_encontrado",
+        "qr_respuesta"
+      ],
+      "captura": "docs/etapa-1-portal/capturas/ficha.png",
+      "maqueta": "docs/etapa-1-portal/maqueta/maqueta-CU-01.html?p=ficha"
+    },
+    {
+      "id": "P3-acceso",
+      "titulo": "Acceso del personal",
+      "ruta": "/acceso/",
+      "proposito": "Que el personal autorizado entre al panel; nadie más.",
+      "roles": [
+        {
+          "rol": "Editor / Administrador",
+          "puede": "Iniciar sesión y llegar al panel (o a next)"
+        },
+        {
+          "rol": "Visitante o cuenta sin staff",
+          "puede": "Ver la pantalla; no entra"
+        }
+      ],
+      "wireframe": "┌ Panel de marca (azul, 52 %) ───────────────┐ ┌ Formulario ─────────────────────┐\n│ [escudo] UbicaUAGRM                        │ │ Iniciar sesión                  │\n│                                            │ │ Usa la cuenta que te asignó…    │\n│ Acceso del personal (serif, grande)        │ │ [alerta de error]               │\n│ Administra las oficinas…                   │ │ Usuario [            ]          │\n│ • Publica o retira oficinas…               │ │ Contraseña [        ] Mostrar   │\n│ • Corrige datos y ubicaciones…             │ │ [        Ingresar        ]      │\n│ • Imprime el código QR…                    │ │ ← Volver al mapa   Solo personal│\n│ (contornos de edificios en oro, de fondo)  │ └─────────────────────────────────┘\n└────────────────────────────────────────────┘",
+      "componentes": [
+        {
+          "nombre": "Pantalla de acceso actual (estructura auth-shell / auth-card) a reescribir",
+          "web_ruta": "UbicaUAGRM/apps/portal/templates/portal/login.html"
+        },
+        {
+          "nombre": "Escudo UAGRM",
+          "web_ruta": "UbicaUAGRM/apps/portal/static/portal/images/uagrm-escudo.png"
+        }
+      ],
+      "estados": [
+        {
+          "id": "datos",
+          "muestra": "Formulario vacío con foco en Usuario"
+        },
+        {
+          "id": "cargando",
+          "muestra": "Al enviar: botón deshabilitado con texto de espera",
+          "texto": "Ingresando…"
+        },
+        {
+          "id": "error",
+          "muestra": "F3a: alerta roja sobre los campos",
+          "texto": "Usuario o contraseña incorrectos. Vuelve a intentarlo."
+        },
+        {
+          "id": "sin_permiso",
+          "muestra": "F3b: alerta roja",
+          "texto": "Tu cuenta no tiene acceso al panel. Pide permisos al administrador del sistema."
+        },
+        {
+          "id": "sesion_cerrada",
+          "muestra": "Mensaje tras salir (se muestra en el portal)",
+          "texto": "Cerraste sesión."
+        }
+      ],
+      "estados_omitidos": "vacio no aplica: el formulario siempre se muestra.",
+      "textos": [
+        {
+          "donde": "Panel de marca",
+          "texto": "Acceso del personal / Administra las oficinas, los edificios y lo que se publica en el mapa universitario. / Publica o retira oficinas del mapa público · Corrige datos y ubicaciones en WGS84 · Imprime el código QR de cada oficina"
+        },
+        {
+          "donde": "Pie del panel de marca",
+          "texto": "Sistema de Información Geográfica · INF442 · 2-2026"
+        },
+        {
+          "donde": "Formulario",
+          "texto": "Iniciar sesión / Usa la cuenta que te asignó el administrador del sistema. / Usuario / Contraseña / Mostrar (Ocultar) / Ingresar"
+        },
+        {
+          "donde": "Enlaces",
+          "texto": "← Volver al mapa público · Solo personal autorizado"
+        },
+        {
+          "donde": "Título de la pestaña",
+          "texto": "Acceso del personal · UbicaUAGRM"
+        }
+      ],
+      "responsivo": {
+        "web": "Dos columnas: marca 52 % y formulario centrado (tarjeta de 420 px).",
+        "movil": "Solo el formulario, con el escudo y «UbicaUAGRM» arriba; el panel de marca se oculta."
+      },
+      "endpoints": [
+        "E7",
+        "E8"
+      ],
+      "fixtures": [
+        "acceso_contexto",
+        "error_credenciales_invalidas",
+        "error_cuenta_sin_permiso",
+        "salir_respuesta"
+      ],
+      "captura": "docs/etapa-1-portal/capturas/acceso.png",
+      "maqueta": "docs/etapa-1-portal/maqueta/maqueta-CU-01.html?p=acceso"
+    },
+    {
+      "id": "P4-panel",
+      "titulo": "Panel · oficinas del grupo",
+      "ruta": "/panel/",
+      "proposito": "Ver de un vistazo qué oficinas del grupo están publicadas, en borrador o sin verificar, y publicarlas o retirarlas.",
+      "roles": [
+        {
+          "rol": "Editor",
+          "puede": "Ver, editar, publicar y retirar solo las oficinas de su grupo; ver su QR"
+        },
+        {
+          "rol": "Administrador",
+          "puede": "Lo mismo para todos los grupos (columna Grupo visible) y enlaces a Usuarios en el admin"
+        }
+      ],
+      "wireframe": "┌ Encabezado: marca · Ver mapa público ↗ · [☼] · (editor_vice · Editor) · [Cerrar sesión] ┐\n│ Menú 232 px            │ Oficinas del Vicerrectorado                 [Administración completa ↗] │\n│ Panel: Oficinas        │ Grupo 5 · Vicerrectorado (2) · solo ves y editas las oficinas de tu grupo │\n│ Administración ↗:      │ [Publicadas 8][Borradores 2][Sin verificar 1][Edificios 8]               │\n│  Edificios, Unidades,  │ (Todas·10)(Publicadas·8)(Borradores·2)          [⌕ Buscar por nombre…]   │\n│  Usuarios              │ Oficina/código │ Edificio·piso │ Verificación │ Estado │ Editar Publicar QR │\n│ Portal: Ver mapa ↗     │ …                                                                         │\n└────────────────────────┴───────────────────────────────────────────────────────────────────────────┘",
+      "componentes": [
+        {
+          "nombre": "Panel actual (encabezado, resumen, lista con acciones y estados) a reescribir",
+          "web_ruta": "UbicaUAGRM/apps/portal/templates/portal/dashboard.html"
+        },
+        {
+          "nombre": "Plantilla base",
+          "web_ruta": "UbicaUAGRM/apps/portal/templates/portal/base.html"
+        }
+      ],
+      "estados": [
+        {
+          "id": "datos",
+          "muestra": "Indicadores, filtros y tabla ordenada por nombre"
+        },
+        {
+          "id": "cargando",
+          "muestra": "Al pulsar Publicar o Retirar: el botón se deshabilita hasta que vuelve la página",
+          "texto": "Guardando…"
+        },
+        {
+          "id": "vacio",
+          "muestra": "El grupo no tiene oficinas",
+          "texto": "Tu grupo todavía no tiene oficinas. Cárgalas con el importador o desde la administración completa."
+        },
+        {
+          "id": "vacio_filtro",
+          "muestra": "El filtro o la búsqueda no devuelve filas",
+          "texto": "Ninguna oficina coincide con el filtro."
+        },
+        {
+          "id": "error",
+          "muestra": "403 ambiente_ajeno (F4a) como mensaje de error arriba",
+          "texto": "Esta oficina pertenece a otro grupo; no puedes modificarla."
+        },
+        {
+          "id": "sin_perfil",
+          "muestra": "Editor sin PerfilUsuario: aviso en lugar de la tabla",
+          "texto": "Tu cuenta no está asignada a ningún grupo. Pide al administrador que la asigne."
+        },
+        {
+          "id": "publicada",
+          "muestra": "Mensaje de éxito tras publicar o retirar",
+          "texto": "«{nombre}» ahora está publicada en el mapa. / «{nombre}» ya no aparece en el mapa público."
+        }
+      ],
+      "textos": [
+        {
+          "donde": "Título",
+          "texto": "Oficinas del {tema corto, p. ej. Vicerrectorado}"
+        },
+        {
+          "donde": "Subtítulo editor",
+          "texto": "Grupo {id} · {tema} · solo ves y editas las oficinas de tu grupo"
+        },
+        {
+          "donde": "Subtítulo administrador",
+          "texto": "Todos los grupos · como administrador ves y editas todas las oficinas"
+        },
+        {
+          "donde": "Indicadores",
+          "texto": "Publicadas / visibles en el mapa · Borradores / no visibles · Sin verificar en campo / sin fecha de verificación · Edificios / {n} sedes"
+        },
+        {
+          "donde": "Filtros",
+          "texto": "Todas · {n} · Publicadas · {n} · Borradores · {n}"
+        },
+        {
+          "donde": "Columnas",
+          "texto": "Oficina · Edificio · piso · Verificación · Estado · Acciones"
+        },
+        {
+          "donde": "Estados de fila",
+          "texto": "Publicada · Borrador · Sin verificar"
+        },
+        {
+          "donde": "Acciones",
+          "texto": "Editar · Publicar · Retirar · QR"
+        },
+        {
+          "donde": "Menú",
+          "texto": "Panel: Oficinas · Administración: Edificios ↗, Unidades ↗, Usuarios ↗ (solo administrador) · Portal: Ver mapa público ↗"
+        }
+      ],
+      "responsivo": {
+        "web": "Menú lateral de 232 px, indicadores en fila de 4 y tabla completa.",
+        "movil": "Menú en la parte superior como pestañas, indicadores 2×2 y filas como tarjetas apiladas con sus acciones."
+      },
+      "endpoints": [
+        "E9",
+        "E10"
+      ],
+      "fixtures": [
+        "panel_contexto",
+        "publicacion_respuesta",
+        "error_ambiente_ajeno"
+      ],
+      "captura": "docs/etapa-1-portal/capturas/panel.png · docs/etapa-1-portal/capturas/panel-oscuro.png",
+      "maqueta": "docs/etapa-1-portal/maqueta/maqueta-CU-01.html?p=panel"
+    },
+    {
+      "id": "P5-editar",
+      "titulo": "Panel · editar oficina",
+      "ruta": "/panel/ambientes/<codigo>/editar/",
+      "proposito": "Corregir los datos de una oficina y mover su punto en el mapa sin salir del panel.",
+      "roles": [
+        {
+          "rol": "Editor / Administrador",
+          "puede": "Editar los campos y la ubicación de una oficina que puede modificar (RN6)"
+        }
+      ],
+      "wireframe": "Oficinas › {nombre}\nEditar oficina   {codigo} · (Publicada|Borrador)\n┌ Formulario (2 columnas) ─────────────────────┐ ┌ Ubicación 420 px ───────────┐\n│ [alerta de errores generales]               │ │ Haz clic en el mapa o…      │\n│ Nombre (ancho completo)                     │ │ [mapa con el edificio y el   │\n│ Unidad · Tipo de ambiente                   │ │  punto arrastrable]          │\n│ Edificio · Piso (ayuda: n pisos)            │ │ Latitud … · Longitud …       │\n│ Horario · Teléfono                          │ └──────────────────────────────┘\n│ Servicios (ayuda: separados con ;)          │\n│ Cómo llegar · Descripción                   │\n│ Verificado en campo · Publicación           │\n│                    [Cancelar] [Guardar cambios]│\n└─────────────────────────────────────────────┘",
+      "componentes": [
+        {
+          "nombre": "Formulario actual de oficina (campos, errores, botones) a reemplazar",
+          "web_ruta": "UbicaUAGRM/apps/portal/templates/portal/office_form.html"
+        },
+        {
+          "nombre": "Plantilla base",
+          "web_ruta": "UbicaUAGRM/apps/portal/templates/portal/base.html"
+        }
+      ],
+      "estados": [
+        {
+          "id": "datos",
+          "muestra": "Formulario con los valores actuales y el punto sobre su edificio"
+        },
+        {
+          "id": "cargando",
+          "muestra": "Al guardar: botón deshabilitado",
+          "texto": "Guardando…"
+        },
+        {
+          "id": "vacio",
+          "muestra": "Campos opcionales vacíos con ejemplos en el placeholder",
+          "texto": "Ej.: 3-336-5533 int. 120 · Ej.: Subiendo la escalera, segunda puerta a la izquierda"
+        },
+        {
+          "id": "error",
+          "muestra": "Errores por campo bajo cada campo y resumen arriba",
+          "texto": "Revisa los campos marcados."
+        },
+        {
+          "id": "ubicacion_fuera_de_edificio",
+          "muestra": "F5a: alerta arriba y línea discontinua roja del punto al edificio en el mapa",
+          "texto": "La ubicación está a {n} m del edificio {codigo}; el máximo es 10 m. Mueve el punto dentro o junto al edificio."
+        },
+        {
+          "id": "piso_invalido",
+          "muestra": "F5b: error bajo Piso",
+          "texto": "El edificio {codigo} tiene {pisos} piso(s): usa un valor entre 0 y {pisos-1}."
+        },
+        {
+          "id": "guardado",
+          "muestra": "Vuelve al panel con mensaje",
+          "texto": "Los cambios de «{nombre}» se guardaron."
+        }
+      ],
+      "textos": [
+        {
+          "donde": "Migas y título",
+          "texto": "Oficinas › {nombre} / Editar oficina"
+        },
+        {
+          "donde": "Etiquetas",
+          "texto": "Nombre · Alias · Unidad · Tipo de ambiente · Edificio · Piso · Horario · Teléfono · Encargado · Servicios · Cómo llegar · Descripción · Verificado en campo · Publicación"
+        },
+        {
+          "donde": "Ayudas",
+          "texto": "Piso: 0 = planta baja. Este edificio tiene {n} piso(s). · Servicios: Sepáralos con punto y coma (;)."
+        },
+        {
+          "donde": "Publicación (opciones)",
+          "texto": "Publicada en el mapa · Borrador (no visible)"
+        },
+        {
+          "donde": "Mapa",
+          "texto": "Ubicación / Haz clic en el mapa o arrastra el punto para moverlo. / Latitud {lat} · Longitud {lon}"
+        },
+        {
+          "donde": "Botones",
+          "texto": "Cancelar · Guardar cambios"
+        }
+      ],
+      "responsivo": {
+        "web": "Formulario de 2 columnas y mapa de 420 px a la derecha.",
+        "movil": "Una columna: mapa arriba (260 px) y formulario debajo."
+      },
+      "endpoints": [
+        "E11"
+      ],
+      "fixtures": [
+        "editar_contexto",
+        "editar_peticion",
+        "error_ubicacion_fuera_de_edificio",
+        "error_piso_invalido"
+      ],
+      "captura": "docs/etapa-1-portal/capturas/panel-editar.png",
+      "maqueta": "docs/etapa-1-portal/maqueta/maqueta-CU-01.html?p=editar"
+    },
+    {
+      "id": "P6-admin",
+      "titulo": "Admin de Django con marca y mapa",
+      "ruta": "/admin/",
+      "proposito": "Que el administrador gestione usuarios, catálogos, edificios y ambientes (con geometría) en una herramienta completa.",
+      "roles": [
+        {
+          "rol": "Administrador",
+          "puede": "Todo: usuarios, grupos de Django, perfiles, catálogos, edificios, unidades y ambientes"
+        },
+        {
+          "rol": "Editor",
+          "puede": "Ver edificios y unidades; ver, editar y publicar solo ambientes de su grupo"
+        }
+      ],
+      "wireframe": "Admin estándar de Django 6.1 con: encabezado «UbicaUAGRM · Administración» y escudo · colores de marca (variables --primary, --secondary, --link-fg del admin) · lista de Ambientes con columnas codigo, nombre, edificio, piso, publicado, verificado_en, filtros (publicado, sede, tipo, grupo) y búsqueda · formulario con mapa (GISModelAdmin) · acciones «Publicar en el mapa» y «Retirar del mapa» · enlace «Ver portal» al mapa público.",
+      "componentes": [
+        {
+          "nombre": "Registro actual de Office en el admin (list_display, filtros, búsqueda) como referencia",
+          "web_ruta": "UbicaUAGRM/apps/portal/admin.py"
+        },
+        {
+          "nombre": "Escudo UAGRM",
+          "web_ruta": "UbicaUAGRM/apps/portal/static/portal/images/uagrm-escudo.png"
+        }
+      ],
+      "estados": [
+        {
+          "id": "datos",
+          "muestra": "Listas y formularios del admin con mapa"
+        },
+        {
+          "id": "cargando",
+          "muestra": "Lo maneja el admin de Django (sin estado propio)"
+        },
+        {
+          "id": "vacio",
+          "muestra": "Lista vacía estándar del admin",
+          "texto": "0 ambientes"
+        },
+        {
+          "id": "error",
+          "muestra": "Errores de validación del modelo (RN3, RN4, RN7) en el formulario del admin",
+          "texto": "La ubicación está a {n} m del edificio {codigo}; el máximo es 10 m. Mueve el punto dentro o junto al edificio."
+        }
+      ],
+      "textos": [
+        {
+          "donde": "Encabezado",
+          "texto": "UbicaUAGRM · Administración"
+        },
+        {
+          "donde": "Título del índice",
+          "texto": "Datos geográficos y usuarios"
+        },
+        {
+          "donde": "Acciones",
+          "texto": "Publicar en el mapa · Retirar del mapa"
+        },
+        {
+          "donde": "Mensajes de acción",
+          "texto": "{n} ambiente(s) publicado(s). · {n} ambiente(s) retirado(s) del mapa."
+        }
+      ],
+      "responsivo": {
+        "web": "Admin estándar.",
+        "movil": "Admin estándar (responsivo de Django)."
+      },
+      "endpoints": [
+        "E12",
+        "E13"
+      ],
+      "fixtures": [
+        "admin_respuesta",
+        "importar_respuesta",
+        "error_archivo_invalido"
+      ]
+    }
+  ],
+  "ARCHIVOS": [
+    {
+      "path": "UbicaUAGRM/config/settings/base.py",
+      "accion": "modificar",
+      "agente": "A1",
+      "ola": 0,
+      "nota": "Agregar 'django.contrib.postgres' en DJANGO_APPS antes de 'django.contrib.gis'; LOGIN_REDIRECT_URL = 'panel' (LOGIN_URL sigue 'login')."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/models.py",
+      "accion": "reescribir",
+      "agente": "A1",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/models.py",
+      "nota": "Grupo, Sede, Edificio, Unidad, TipoAmbiente, Ambiente (con AmbienteQuerySet), PerfilUsuario con los campos de CONTRATO.datos (from django.contrib.gis.db import models; ArrayField de django.contrib.postgres). RegexValidator ^[A-Z0-9-]+$ en codigo. Ambiente.clean() con RN4 y RN7, puede_editar(usuario), piso_texto. Sin save() automático (lo pone O1.1)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/migrations/0002_extensiones.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/geodatos/migrations/0001_activar_postgis.py",
+      "nota": "UnaccentExtension() de django.contrib.postgres.operations; depende de 0001."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/migrations/0003_modelos.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "nota": "Generada con: manage.py makemigrations geodatos --name modelos. No se edita a mano."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/migrations/0004_catalogos.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/migrations/0002_demo_office.py",
+      "nota": "RunPython reversible que carga 22 grupos, 4 sedes y 18 tipos de ambiente exactamente como CONTRATO.datos."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/tests/__init__.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "nota": "Vacío."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/tests/datos.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "nota": "crear_datos_prueba() y CLAVE_PRUEBA exactamente como CONTRATO.datos «Datos de prueba». Devuelve un dict con edificios, ambientes y usuarios por nombre. Lo usan todas las pruebas del proyecto."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/tests/test_reglas.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py",
+      "nota": "TestCase con setUpTestData que llama a crear_datos_prueba()."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/tests/test_modelos.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py"
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/tests/test_importar.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py",
+      "nota": "Usa call_command('importar_gpkg', …) sobre data/vicerrectorado/edificio_vicerrectorado.gpkg y data/vicerrectorado/unidades.json."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/tests/test_admin.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py"
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/urls.py",
+      "accion": "reescribir",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/urls.py",
+      "nota": "Rutas con los nombres exactos de E1–E11: home, api_ambientes, api_edificios, api_buscar, ambiente_detalle, ambiente_qr, login, logout, panel, panel_publicacion, panel_editar. <codigo> con path converter str."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views.py",
+      "accion": "eliminar",
+      "agente": "A2",
+      "ola": 0,
+      "nota": "Se reemplaza por el paquete views/."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/__init__.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "nota": "Vacío."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/publico.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/views.py",
+      "nota": "inicio(request) → HttpResponse(status=501) hasta W1.2."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/ficha.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/views.py",
+      "nota": "ambiente_detalle y ambiente_qr → 501 hasta W1.3."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/api.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/views.py",
+      "nota": "ambientes_geojson, edificios_geojson, buscar → JsonResponse({'error': {'codigo': 'pendiente'}}, status=501) hasta W1.1."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/acceso.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/views.py",
+      "nota": "AccesoView (LoginView) y salir como stubs que responden 501; los implementa A3 en W1.4."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/panel.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/views.py",
+      "nota": "panel_inicio, panel_publicacion, panel_editar → 501; los implementa A3 en W1.5."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/base.html",
+      "accion": "reescribir",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/templates/portal/base.html",
+      "nota": "Encabezado de la maqueta (marca, nav, botón de tema, botón de acceso o «Ir al panel»), mensajes, pie. Bloques: title, body_class, extra_head, encabezado (sobrescribible por el panel), content, extra_scripts. Carga css/tokens.css, css/base.css y js/theme.js; script inline mínimo en <head> que aplica data-theme antes de pintar."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/css/tokens.css",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/static/portal/site.css",
+      "nota": "Bloques :root (claro) y [data-theme=\"dark\"] con los nombres de CONTRATO.otros y los valores de la maqueta."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/css/base.css",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/static/portal/site.css",
+      "nota": "Reset, tipografía y clases compartidas de CONTRATO.otros; solo var(--…)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/js/theme.js",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/static/portal/map.js",
+      "nota": "Alterna data-theme en <html>, guarda «ubica-tema» en localStorage (try/catch) y actualiza el aria-label del botón [data-accion=\"tema\"]."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests.py",
+      "accion": "eliminar",
+      "agente": "A2",
+      "ola": 0,
+      "nota": "Sus pruebas dependen de Office y se reemplazan por el paquete tests/."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests/__init__.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "nota": "Vacío."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests/test_api.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py"
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests/test_contrato.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py",
+      "nota": "Lee settings.BASE_DIR / 'docs/etapa-1-portal/contrato/fixtures/<nombre>.json' y compara las claves (recursivamente, en la primera feature) con la respuesta real."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests/test_publico.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py"
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests/test_ficha.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py"
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/forms.py",
+      "accion": "reescribir",
+      "agente": "A3",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/forms.py",
+      "nota": "Elimina OfficeForm. AccesoForm(AuthenticationForm) completo: error_messages invalid_login = mensaje de error_credenciales_invalidas; confirm_login_allowed rechaza inactivo o sin is_staff con el mensaje de error_cuenta_sin_permiso (code cuenta_sin_permiso); para que la cuenta inactiva llegue a ese mensaje usa AllowAllUsersModelBackend solo dentro del formulario (authenticate con backend explícito) o compruébala antes. AmbienteForm(ModelForm de Ambiente) solo declarado: fields = los de editar_peticion sin lat/lon, más lat y lon como DecimalField(max_digits=9, decimal_places=6) y alias/servicios como CharField; tipo_ambiente, unidad y edificio con to_field_name='codigo'. La validación la completa W1.5."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests/test_acceso.py",
+      "accion": "crear",
+      "agente": "A3",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py"
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests/test_panel.py",
+      "accion": "crear",
+      "agente": "A3",
+      "ola": 0,
+      "ancla": "UbicaUAGRM/apps/portal/tests.py"
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/models.py",
+      "accion": "modificar",
+      "agente": "A1",
+      "ola": 1,
+      "nota": "save() de Sede y Edificio llama a services para area_m2 y centro; save() de Ambiente completa sede desde el edificio. No cambia campos ni migraciones."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/services.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 1,
+      "ancla": "UbicaUAGRM/apps/core/management/commands/verificar.py",
+      "nota": "Funciones puras: area_m2(geom) con ST_Area geography, centro(geom) con point_on_surface, normalizar_uso(texto), dividir_lista(texto). Solo toma de verificar.py el estilo de docstrings y nombres en español."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/management/__init__.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 1,
+      "nota": "Vacío."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/management/commands/__init__.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 1,
+      "nota": "Vacío."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/management/commands/importar_gpkg.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 1,
+      "ancla": "UbicaUAGRM/apps/core/management/commands/verificar.py",
+      "nota": "DataSource de django.contrib.gis.gdal; argumentos ruta, --grupo (int), --unidades (ruta json), --publicar. Transacción atómica; update_or_create por codigo; salida como importar_respuesta; CommandError con archivo_invalido."
+    },
+    {
+      "path": "UbicaUAGRM/data/vicerrectorado/unidades.json",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 1,
+      "nota": "Lista de 10 objetos {codigo, nombre, sigla, tipo, padre} exactamente como CONTRATO.datos."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/admin.py",
+      "accion": "reescribir",
+      "agente": "A1",
+      "ola": 1,
+      "ancla": "UbicaUAGRM/apps/portal/admin.py",
+      "nota": "GISModelAdmin para Sede, Edificio y Ambiente; ModelAdmin para Grupo, Unidad, TipoAmbiente, PerfilUsuario. Ambiente: list_display, filtros, búsqueda, acciones publicar/retirar, get_queryset con editables_por. admin.site.site_header, site_title, index_title y site_url = '/'."
+    },
+    {
+      "path": "UbicaUAGRM/templates/admin/base_site.html",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 1,
+      "nota": "Extiende admin/base.html (plantilla de Django 6.1): bloque branding con escudo y «UbicaUAGRM · Administración»; bloque extrastyle carga geodatos/admin.css. Va en la carpeta templates del proyecto (DIRS) para tener prioridad sobre django.contrib.admin."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/static/geodatos/admin.css",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 1,
+      "nota": "Solo sobrescribe variables del admin (--primary, --secondary, --accent, --link-fg, --header-bg…) con la marca para claro y oscuro (@media prefers-color-scheme y [data-theme=dark] del admin)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/geodatos/management/commands/crear_roles.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 1,
+      "ancla": "UbicaUAGRM/apps/core/management/commands/proteger_tablas.py",
+      "nota": "Crea o actualiza el grupo de Django «Editores» con los permisos de CONTRATO.datos «Roles»; idempotente."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/selectors.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "ambientes_publicados(sede=None), edificios_con_publicados(), buscar(q) con unaccent + icontains sobre nombre, alias, unidad (nombre, sigla) y servicios; serializadores a dict con las claves exactas de los fixtures api_*. alias y servicios son ArrayField: para buscar en ellos anota el texto con Func(F('servicios'), Value(' '), function='array_to_string', output_field=TextField()) y filtra con __unaccent__icontains; combina con Q(...) | Q(...)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/api.py",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "JsonResponse con los fixtures api_ambientes, api_edificios, api_buscar, api_buscar_vacio y error_consulta_corta como forma exacta. Coordenadas redondeadas a 6 decimales."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/publico.py",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "inicio: contexto de inicio_contexto (sedes con conteo, categorías, URLs de la API, seleccion desde ?ambiente)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/home.html",
+      "accion": "reescribir",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "Estructura de la maqueta P1 (lateral + mapa + leyenda + controles). Las URLs de la API van en data-atributos del contenedor del mapa."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/map.js",
+      "accion": "reescribir",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "Carga E2 y E3, dibuja edificios y puntos por color de categoría, lista, filtros por sede, búsqueda con E4 (debounce 250 ms, mínimo 2 letras), selección y ventana, ?ambiente, mapa base Mapa/Satélite, cerca de mí, leyenda, estados de P1. Todo texto de datos con textContent."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/css/portal.css",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "Estilos de P1 (lateral, resultados, controles, leyenda, ventana, hoja inferior móvil) con var(--…)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/ficha.py",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "ambiente_detalle (solo publicados, 404 si no) y ambiente_qr con segno: SVG de request.build_absolute_uri(ficha); ?descargar=1 agrega Content-Disposition con QR-<codigo>.svg."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/ficha.html",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 1,
+      "ancla": "UbicaUAGRM/apps/portal/templates/portal/home.html",
+      "nota": "Estructura de la maqueta P2; minimapa Leaflet con edificio y punto; botón Compartir con navigator.share o copia al portapapeles."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/404.html",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 1,
+      "ancla": "UbicaUAGRM/apps/portal/templates/portal/home.html",
+      "nota": "Extiende portal/base.html con los textos de error_ambiente_no_encontrado."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/css/ficha.css",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "Estilos de P2 y de 404 con var(--…)."
+    },
+    {
+      "path": "UbicaUAGRM/requirements/base.txt",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 1,
+      "nota": "Agregar segno>=1.6."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/acceso.py",
+      "accion": "modificar",
+      "agente": "A3",
+      "ola": 1,
+      "nota": "AccesoView(LoginView) con template portal/login.html, formulario AccesoForm que distingue credenciales_invalidas y cuenta_sin_permiso (inactiva o sin staff) con los mensajes de los fixtures; redirige a next seguro o a panel; si ya hay sesión staff, redirige a panel. salir = LogoutView con mensaje «Cerraste sesión.» y redirección a home."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/login.html",
+      "accion": "reescribir",
+      "agente": "A3",
+      "ola": 1,
+      "nota": "Estructura de la maqueta P3; bloque encabezado vacío (la pantalla no muestra el encabezado del portal)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/css/acceso.css",
+      "accion": "crear",
+      "agente": "A3",
+      "ola": 1,
+      "nota": "Estilos de P3 con var(--…). El fondo de contornos de edificios es un SVG estático inline en la plantilla."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/forms.py",
+      "accion": "modificar",
+      "agente": "A3",
+      "ola": 1,
+      "nota": "Completa AmbienteForm: clean() arma geom = Point(lon, lat, srid=4326), convierte alias y servicios (texto separado por ;) en listas y deja que la validación del modelo (RN4, RN7) agregue sus errores. AccesoForm no se toca."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/views/panel.py",
+      "accion": "modificar",
+      "agente": "A3",
+      "ola": 1,
+      "nota": "staff_member_required(login_url='login'). Consultas con Ambiente.objects.editables_por(request.user) y puede_editar (están en el modelo; apps/portal/selectors.py es de A2 y no lo usas). ambiente_ajeno: renderiza portal/dashboard.html con el contexto del panel, messages.error con el mensaje del fixture y status=403. Edificios del grupo serializados con django.core.serializers.serialize('geojson', …, fields=('codigo','nombre','pisos')) para json_script edificios-data. Publicar o retirar exige el permiso geodatos.publicar_ambiente."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/dashboard.html",
+      "accion": "reescribir",
+      "agente": "A3",
+      "ola": 1,
+      "nota": "Estructura de la maqueta P4; sobrescribe el bloque encabezado con el del panel (usuario, rol, Cerrar sesión)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/ambiente_form.html",
+      "accion": "crear",
+      "agente": "A3",
+      "ola": 1,
+      "ancla": "UbicaUAGRM/apps/portal/templates/portal/office_form.html",
+      "nota": "Estructura de la maqueta P5 con el mapa de ubicación."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/office_form.html",
+      "accion": "eliminar",
+      "agente": "A3",
+      "ola": 1,
+      "nota": "Lo reemplaza ambiente_form.html."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/css/panel.css",
+      "accion": "crear",
+      "agente": "A3",
+      "ola": 1,
+      "nota": "Estilos de P4 y P5 con var(--…)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/js/panel.js",
+      "accion": "crear",
+      "agente": "A3",
+      "ola": 1,
+      "ancla": "UbicaUAGRM/apps/portal/static/portal/map.js",
+      "nota": "Mapa del formulario: edificios desde json_script edificios-data, punto arrastrable que escribe lat y lon con 6 decimales, aviso visual si el punto sale del edificio; deshabilita botones al enviar (estados «Guardando…»)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/models.py",
+      "accion": "modificar",
+      "agente": "A1",
+      "ola": 2,
+      "nota": "Eliminar el modelo Office (el archivo queda vacío salvo el import)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/migrations/0003_eliminar_office.py",
+      "accion": "crear",
+      "agente": "A1",
+      "ola": 2,
+      "ancla": "UbicaUAGRM/apps/portal/migrations/0002_demo_office.py",
+      "nota": "Generada con makemigrations portal --name eliminar_office (DeleteModel)."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/admin.py",
+      "accion": "reescribir",
+      "agente": "A1",
+      "ola": 2,
+      "nota": "Quitar el registro de Office; el admin de datos vive en apps/geodatos/admin.py."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/site.css",
+      "accion": "eliminar",
+      "agente": "A1",
+      "ola": 2,
+      "nota": "Ya no lo carga ninguna plantilla (comprobar con búsqueda de «site.css»)."
+    },
+    {
+      "path": "UbicaUAGRM/README.md",
+      "accion": "modificar",
+      "agente": "A1",
+      "ola": 2,
+      "nota": "Agregar: importar_gpkg, crear_roles, rutas del portal, panel y admin, y cómo cambiar el tema."
+    }
+  ],
+  "PRUEBAS": [
+    {
+      "archivo": "UbicaUAGRM/apps/geodatos/tests/test_reglas.py",
+      "escribe": "O0.1",
+      "pasa": "O0.1",
+      "casos": [
+        "Las extensiones postgis y unaccent están instaladas en la base de pruebas y la columna geom de Ambiente y Edificio tiene índice GiST (consulta a pg_extension y pg_indexes)",
+        "Catálogos cargados: 22 grupos, 4 sedes, 18 tipos de ambiente; Grupo 5 tiene codigo VICE2",
+        "codigo «Oficina 1» en Ambiente → ValidationError en codigo (RN3)",
+        "Ambiente de CAMPUS-RTT en POINT (-63.1900133 -17.7776694) → full_clean() falla con «37 m del edificio CAMPUS-RTT» (RN4)",
+        "Ambiente en POINT (-63.1902273 -17.777464) (≈5 m) → full_clean() pasa",
+        "piso 1 en edificio de 1 piso → ValidationError en piso con «usa un valor entre 0 y 0» (RN7)",
+        "puede_editar: editor_vice sí sobre CAMPUS-RTT-TIT, no sobre M145-OTRO-OF; admin sí sobre ambos (RN6)",
+        "editables_por(editor_vice) devuelve 3 ambientes; editables_por(admin) 4; usuario sin perfil 0",
+        "piso_texto: 0 → «Planta baja», 3 → «Piso 3»"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/geodatos/tests/test_modelos.py",
+      "escribe": "O0.1",
+      "pasa": "O1.1",
+      "casos": [
+        "Guardar Edificio M145 con area_m2 vacío → area_m2 entre 575 y 585 (RN2)",
+        "Edificio.centro queda dentro de su polígono",
+        "Ambiente sin sede en un edificio de CAMPUS → sede = CAMPUS al guardar",
+        "Cambiar la geometría de un edificio recalcula area_m2"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/geodatos/tests/test_importar.py",
+      "escribe": "O0.1",
+      "pasa": "O1.1",
+      "casos": [
+        "importar_gpkg con el GeoPackage de data/vicerrectorado → 8 edificios, 10 ambientes, 10 unidades; todos grupo 5; ninguno publicado",
+        "Repetir el comando → 0 creados, 8 y 10 actualizados (idempotente)",
+        "Con --publicar → 10 ambientes publicados",
+        "uso «Servicios» del origen queda «servicios»; alias de texto queda como lista de un elemento",
+        "Cada ambiente importado pasa full_clean() (RN4)",
+        "Ruta inexistente o archivo sin capas → CommandError con «archivo_invalido» o el mensaje del fixture"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/geodatos/tests/test_admin.py",
+      "escribe": "O0.1",
+      "pasa": "O1.2",
+      "casos": [
+        "GET /admin/ como admin → 200 y contiene «UbicaUAGRM · Administración»",
+        "Changelist de Ambiente como editor_vice → solo filas del grupo 5 (no M145-OTRO-OF)",
+        "Formulario de cambio de Ambiente → 200 y contiene el widget de mapa del admin GIS",
+        "Acción «Publicar en el mapa» sobre CAMPUS-RTT-REG → publicado=True",
+        "crear_roles crea «Editores» con change_ambiente y publicar_ambiente; dos ejecuciones no duplican",
+        "visitante (sin staff) en /admin/ → redirige al login del admin"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/portal/tests/test_api.py",
+      "escribe": "W0.3",
+      "pasa": "W1.1",
+      "casos": [
+        "GET /api/mapa/ambientes/ → 200, FeatureCollection con total 3 (solo publicados; sin CAMPUS-RTT-REG)",
+        "Coordenadas de CAMPUS-RTT-TIT = [-63.190317, -17.777439] (orden lon, lat)",
+        "?sede=CAMPUS filtra por sede",
+        "GET /api/mapa/edificios/ → incluye M145 con area_m2 y ambientes_publicados ≥ 1",
+        "GET /api/buscar/?q=titulos y ?q=TÍTULOS → encuentran CAMPUS-RTT-TIT (sin importar tildes)",
+        "?q=apostilla → encuentra CAMPUS-RTT-TIT por servicios",
+        "?q=a → 400 con error.codigo consulta_corta",
+        "?q=biblioteca → total 0 y resultados []",
+        "La búsqueda nunca devuelve borradores"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/portal/tests/test_contrato.py",
+      "escribe": "W0.3",
+      "pasa": "W1.1",
+      "casos": [
+        "Las claves de api_ambientes (FeatureCollection, feature y properties anidadas) coinciden con la respuesta de E2",
+        "Las claves de api_edificios coinciden con E3",
+        "Las claves de api_buscar (y de cada resultado) coinciden con E4",
+        "error_consulta_corta coincide con la respuesta 400 de E4"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/portal/tests/test_publico.py",
+      "escribe": "W0.3",
+      "pasa": "W1.2",
+      "casos": [
+        "GET / → 200, contiene «¿Qué oficina buscas?», tokens.css, base.css, portal.css y theme.js",
+        "El contenedor del mapa tiene data-url-ambientes, data-url-edificios y data-url-buscar con las URLs de la API",
+        "Contiene el botón data-accion=\"tema\" con aria-label «Cambiar a tema oscuro»",
+        "Los filtros por sede muestran «Campus · 3» con los datos de prueba (3 publicados, todos en CAMPUS)",
+        "GET /?ambiente=CAMPUS-RTT-TIT → data-seleccion=\"CAMPUS-RTT-TIT\"",
+        "Sin sesión muestra «Acceso del personal»; con sesión staff muestra «Ir al panel»",
+        "Sin ambientes publicados → contiene «Todavía no hay oficinas publicadas. Vuelve pronto.»"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/portal/tests/test_ficha.py",
+      "escribe": "W0.3",
+      "pasa": "W1.3",
+      "casos": [
+        "GET /oficina/CAMPUS-RTT-TIT/ → 200 con «Dpto. de Títulos», «Planta baja», «08:30 a 18:30» y «Apostilla»",
+        "Sin teléfono → «Sin teléfono registrado»",
+        "GET /oficina/CAMPUS-RTT-REG/ (borrador) → 404 con «No encontramos esa oficina»",
+        "GET /oficina/NO-EXISTE/ → 404",
+        "GET /oficina/CAMPUS-RTT-TIT/qr.svg → 200, content-type image/svg+xml y empieza con <svg",
+        "?descargar=1 → Content-Disposition attachment; filename=\"QR-CAMPUS-RTT-TIT.svg\""
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/portal/tests/test_acceso.py",
+      "escribe": "W0.2",
+      "pasa": "W1.4",
+      "casos": [
+        "GET /acceso/ → 200 con «Iniciar sesión» y «Acceso del personal»",
+        "POST con contraseña incorrecta → 200, «Usuario o contraseña incorrectos. Vuelve a intentarlo.» y sin sesión (F3a)",
+        "POST de visitante con su clave correcta → mensaje de cuenta_sin_permiso y sin sesión (F3b)",
+        "POST de la cuenta inactiva → mensaje de cuenta_sin_permiso y sin sesión (F3b)",
+        "POST de editor_vice con CLAVE_PRUEBA → 302 a /panel/",
+        "POST con next=/panel/ambientes/CAMPUS-RTT-TIT/editar/ → 302 a ese next; next externo (https://otro.sitio/) → 302 a /panel/",
+        "Con sesión staff, GET /acceso/ → 302 a /panel/",
+        "POST /salir/ → 302 a / y mensaje «Cerraste sesión.»"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/portal/tests/test_panel.py",
+      "escribe": "W0.2",
+      "pasa": "W1.5",
+      "casos": [
+        "Sin sesión GET /panel/ → 302 a /acceso/?next=/panel/ (requiere_staff)",
+        "editor_vice ve CAMPUS-RTT-TIT, M145-AE-OF y CAMPUS-RTT-REG, no M145-OTRO-OF; resumen publicadas 2, borradores 1",
+        "?estado=borradores → solo CAMPUS-RTT-REG; ?q=titulos → solo CAMPUS-RTT-TIT",
+        "POST publicación de CAMPUS-RTT-REG por editor_vice → 302 y queda publicado, mensaje «ahora está publicada en el mapa»",
+        "POST publicación de M145-OTRO-OF por editor_vice → 403 con «Esta oficina pertenece a otro grupo» (F4a)",
+        "POST editar con editar_peticion → 302 y nombre guardado; mensaje «se guardaron»",
+        "POST editar con lat/lon del punto a 37 m → 200 con «37 m del edificio CAMPUS-RTT» y sin cambios en la base (F5a)",
+        "POST editar con piso 1 → 200 con «usa un valor entre 0 y 0» (F5b)",
+        "admin ve los 4 ambientes y el subtítulo «Todos los grupos»"
+      ]
+    }
+  ],
+  "TAREAS": [
+    {
+      "id": "O0.1",
+      "agente": "A1",
+      "ola": 0,
+      "modelo": "potente",
+      "titulo": "Modelo de datos común, reglas y pruebas de datos",
+      "archivos": [
+        "UbicaUAGRM/config/settings/base.py",
+        "UbicaUAGRM/apps/geodatos/models.py",
+        "UbicaUAGRM/apps/geodatos/migrations/0002_extensiones.py",
+        "UbicaUAGRM/apps/geodatos/migrations/0003_modelos.py",
+        "UbicaUAGRM/apps/geodatos/migrations/0004_catalogos.py",
+        "UbicaUAGRM/apps/geodatos/tests/__init__.py",
+        "UbicaUAGRM/apps/geodatos/tests/datos.py",
+        "UbicaUAGRM/apps/geodatos/tests/test_reglas.py",
+        "UbicaUAGRM/apps/geodatos/tests/test_modelos.py",
+        "UbicaUAGRM/apps/geodatos/tests/test_importar.py",
+        "UbicaUAGRM/apps/geodatos/tests/test_admin.py"
+      ],
+      "endpoints": [
+        "E12",
+        "E13"
+      ],
+      "pantallas": [],
+      "datos": true,
+      "pasos": [
+        "En base.py agrega 'django.contrib.postgres' antes de 'django.contrib.gis' y cambia LOGIN_REDIRECT_URL a 'panel'.",
+        "Reescribe geodatos/models.py con los 7 modelos de «Datos y permisos», verbose_name en español y __str__ = codigo · nombre.",
+        "En Ambiente agrega AmbienteQuerySet.editables_por(usuario), puede_editar(usuario), piso_texto y clean() con RN4 (distancia geography, redondeada) y RN7 con los mensajes exactos.",
+        "Crea 0002_extensiones.py (UnaccentExtension), genera 0003 con makemigrations geodatos --name modelos y escribe 0004_catalogos.py con los 3 catálogos.",
+        "Escribe tests/datos.py con crear_datos_prueba() y CLAVE_PRUEBA tal como el contrato (geometrías WKT incluidas).",
+        "Escribe test_reglas.py y déjalo en verde.",
+        "Escribe test_modelos.py, test_importar.py y test_admin.py con sus casos; deben fallar hasta O1.1 y O1.2 (cálculos al guardar, comando y admin no existen aún)."
+      ],
+      "aceptacion": [
+        "makemigrations --check no detecta cambios pendientes",
+        "test_reglas.py pasa completo",
+        "test_modelos.py, test_importar.py y test_admin.py existen y fallan solo por lo que implementa la Ola 1"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py check",
+        ".venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run",
+        ".venv\\Scripts\\python.exe manage.py test apps.geodatos.tests.test_reglas"
+      ],
+      "depende": []
+    },
+    {
+      "id": "W0.1",
+      "agente": "A2",
+      "ola": 0,
+      "modelo": "intermedio",
+      "titulo": "Rutas del portal y sistema visual con tema",
+      "archivos": [
+        "UbicaUAGRM/apps/portal/urls.py",
+        "UbicaUAGRM/apps/portal/views.py",
+        "UbicaUAGRM/apps/portal/views/__init__.py",
+        "UbicaUAGRM/apps/portal/views/publico.py",
+        "UbicaUAGRM/apps/portal/views/ficha.py",
+        "UbicaUAGRM/apps/portal/views/api.py",
+        "UbicaUAGRM/apps/portal/views/acceso.py",
+        "UbicaUAGRM/apps/portal/views/panel.py",
+        "UbicaUAGRM/apps/portal/templates/portal/base.html",
+        "UbicaUAGRM/apps/portal/static/portal/css/tokens.css",
+        "UbicaUAGRM/apps/portal/static/portal/css/base.css",
+        "UbicaUAGRM/apps/portal/static/portal/js/theme.js"
+      ],
+      "endpoints": [
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "E5",
+        "E6",
+        "E7",
+        "E8",
+        "E9",
+        "E10",
+        "E11"
+      ],
+      "pantallas": [],
+      "pasos": [
+        "Elimina views.py y crea el paquete views/ con publico, ficha, api, acceso y panel como stubs que responden 501.",
+        "Reescribe urls.py con los 11 nombres de ruta del contrato.",
+        "Crea css/tokens.css (claro y oscuro) y css/base.css con las clases compartidas, copiando valores de la maqueta (docs/etapa-1-portal/maqueta/maqueta-CU-01.html y capturas/).",
+        "Crea js/theme.js y reescribe base.html con encabezado, botón de tema, mensajes, pie y los bloques del contrato.",
+        "Comprueba que las 11 rutas con nombre resuelven y que home responde 501 sin errores de plantilla."
+      ],
+      "aceptacion": [
+        "manage.py check sin errores y las 11 rutas con nombre resuelven",
+        "tokens.css define todas las variables de CONTRATO.otros en claro y oscuro"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py check",
+        ".venv\\Scripts\\python.exe manage.py shell -c \"from django.urls import reverse; [reverse(n) for n in ('home','api_ambientes','api_edificios','api_buscar','login','logout','panel')]; [reverse(n, args=['X']) for n in ('ambiente_detalle','ambiente_qr','panel_publicacion','panel_editar')]; print('rutas ok')\""
+      ],
+      "depende": []
+    },
+    {
+      "id": "W0.2",
+      "agente": "A3",
+      "ola": 0,
+      "modelo": "intermedio",
+      "titulo": "Formularios del portal y pruebas de aceptación de acceso y panel",
+      "archivos": [
+        "UbicaUAGRM/apps/portal/forms.py",
+        "UbicaUAGRM/apps/portal/tests/test_acceso.py",
+        "UbicaUAGRM/apps/portal/tests/test_panel.py"
+      ],
+      "endpoints": [
+        "E7",
+        "E8",
+        "E9",
+        "E10",
+        "E11"
+      ],
+      "pantallas": [],
+      "pasos": [
+        "Reescribe forms.py: quita OfficeForm, deja AccesoForm completo y AmbienteForm declarado (campos y to_field_name), según la nota del archivo.",
+        "Escribe test_acceso.py con los 8 casos; usa crear_datos_prueba() y CLAVE_PRUEBA de apps.geodatos.tests.datos.",
+        "Escribe test_panel.py con los 9 casos; las peticiones de edición se arman desde el fixture editar_peticion (docs/etapa-1-portal/contrato/fixtures/editar_peticion.json, leído desde settings.BASE_DIR).",
+        "Usa los nombres de ruta del contrato con reverse(); no dependas de la estructura interna de las vistas.",
+        "Comprueba que los tres archivos compilan; las pruebas fallarán con 501 hasta W1.4 y W1.5."
+      ],
+      "aceptacion": [
+        "forms.py, test_acceso.py y test_panel.py compilan y las pruebas cubren todos sus casos",
+        "No modificaste ningún otro archivo"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe -m py_compile apps\\portal\\forms.py apps\\portal\\tests\\test_acceso.py apps\\portal\\tests\\test_panel.py"
+      ],
+      "depende": []
+    },
+    {
+      "id": "W0.3",
+      "agente": "A2",
+      "ola": 0,
+      "modelo": "intermedio",
+      "titulo": "Pruebas de aceptación del portal público y la API",
+      "archivos": [
+        "UbicaUAGRM/apps/portal/tests.py",
+        "UbicaUAGRM/apps/portal/tests/__init__.py",
+        "UbicaUAGRM/apps/portal/tests/test_api.py",
+        "UbicaUAGRM/apps/portal/tests/test_contrato.py",
+        "UbicaUAGRM/apps/portal/tests/test_publico.py",
+        "UbicaUAGRM/apps/portal/tests/test_ficha.py"
+      ],
+      "endpoints": [
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "E5",
+        "E6"
+      ],
+      "pantallas": [],
+      "pasos": [
+        "Elimina apps/portal/tests.py (sus pruebas dependen de Office) y crea el paquete tests/ con __init__.py.",
+        "Escribe test_api.py, test_publico.py y test_ficha.py con sus casos; usa crear_datos_prueba() de apps.geodatos.tests.datos y reverse() con los nombres de ruta del contrato.",
+        "Escribe test_contrato.py: carga los fixtures de docs/etapa-1-portal/contrato/fixtures/ desde settings.BASE_DIR y compara claves recursivamente con las respuestas reales.",
+        "Comprueba que los 4 archivos compilan; fallarán con 501 hasta la Ola 1."
+      ],
+      "aceptacion": [
+        "Los 4 archivos existen, compilan y cubren todos sus casos",
+        "No modificaste ningún otro archivo"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe -m py_compile apps\\portal\\tests\\test_api.py apps\\portal\\tests\\test_contrato.py apps\\portal\\tests\\test_publico.py apps\\portal\\tests\\test_ficha.py"
+      ],
+      "depende": []
+    },
+    {
+      "id": "O1.1",
+      "agente": "A1",
+      "ola": 1,
+      "modelo": "intermedio",
+      "titulo": "Cálculos al guardar e importador del GeoPackage",
+      "depende": [
+        "O0.1"
+      ],
+      "archivos": [
+        "UbicaUAGRM/apps/geodatos/models.py",
+        "UbicaUAGRM/apps/geodatos/services.py",
+        "UbicaUAGRM/apps/geodatos/management/__init__.py",
+        "UbicaUAGRM/apps/geodatos/management/commands/__init__.py",
+        "UbicaUAGRM/apps/geodatos/management/commands/importar_gpkg.py",
+        "UbicaUAGRM/data/vicerrectorado/unidades.json"
+      ],
+      "endpoints": [
+        "E13"
+      ],
+      "pantallas": [],
+      "datos": true,
+      "pasos": [
+        "Crea services.py con area_m2, centro, normalizar_uso y dividir_lista.",
+        "En models.py agrega save() a Sede, Edificio y Ambiente usando services (sin tocar campos: makemigrations no debe generar nada).",
+        "Crea data/vicerrectorado/unidades.json con las 10 unidades del contrato.",
+        "Crea el comando importar_gpkg: valida archivo y capas, carga unidades (padres primero), edificios y ambientes con update_or_create por codigo dentro de una transacción.",
+        "Aplica el mapeo GeoPackage → modelos, uso en minúsculas, alias y servicios como listas y publicado según --publicar.",
+        "Imprime el resumen con el formato de importar_respuesta; ante error lanza CommandError con el mensaje de error_archivo_invalido.",
+        "Pon en verde test_modelos.py y test_importar.py sin romper test_reglas.py."
+      ],
+      "aceptacion": [
+        "test_reglas, test_modelos y test_importar pasan",
+        "makemigrations --check no detecta cambios"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run",
+        ".venv\\Scripts\\python.exe manage.py test apps.geodatos.tests.test_reglas apps.geodatos.tests.test_modelos apps.geodatos.tests.test_importar"
+      ]
+    },
+    {
+      "id": "O1.2",
+      "agente": "A1",
+      "ola": 1,
+      "modelo": "intermedio",
+      "titulo": "Admin de Django con mapa, marca y roles",
+      "depende": [
+        "O1.1"
+      ],
+      "archivos": [
+        "UbicaUAGRM/apps/geodatos/admin.py",
+        "UbicaUAGRM/templates/admin/base_site.html",
+        "UbicaUAGRM/apps/geodatos/static/geodatos/admin.css",
+        "UbicaUAGRM/apps/geodatos/management/commands/crear_roles.py"
+      ],
+      "endpoints": [
+        "E12"
+      ],
+      "pantallas": [
+        "P6-admin"
+      ],
+      "datos": true,
+      "pasos": [
+        "Registra los 7 modelos: GISModelAdmin para Sede, Edificio y Ambiente; ModelAdmin para el resto, con list_display, filtros y búsqueda.",
+        "En AmbienteAdmin limita get_queryset y los permisos de objeto con editables_por y puede_editar (RN6).",
+        "Agrega las acciones «Publicar en el mapa» y «Retirar del mapa» con sus mensajes exactos.",
+        "Configura site_header, site_title, index_title y site_url.",
+        "Crea templates/admin/base_site.html con escudo y marca, y admin.css con las variables de marca del admin (claro y oscuro).",
+        "Crea el comando crear_roles (grupo «Editores» idempotente).",
+        "Pon en verde test_admin.py."
+      ],
+      "aceptacion": [
+        "Toda la suite de apps.geodatos pasa",
+        "El admin muestra la marca UbicaUAGRM y el mapa en Edificio y Ambiente"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py check",
+        ".venv\\Scripts\\python.exe manage.py test apps.geodatos"
+      ]
+    },
+    {
+      "id": "W1.1",
+      "agente": "A2",
+      "ola": 1,
+      "modelo": "intermedio",
+      "titulo": "API del mapa y búsqueda",
+      "depende": [
+        "O0.1",
+        "W0.1",
+        "W0.3"
+      ],
+      "archivos": [
+        "UbicaUAGRM/apps/portal/selectors.py",
+        "UbicaUAGRM/apps/portal/views/api.py"
+      ],
+      "endpoints": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "pantallas": [],
+      "datos": true,
+      "pasos": [
+        "Crea selectors.py con ambientes_publicados, edificios_con_publicados y buscar (unaccent, mínimo 2 caracteres, hasta 20 resultados ordenados por nombre).",
+        "Agrega a selectors.py las funciones que convierten modelos en dicts con las claves exactas de api_ambientes, api_edificios y api_buscar (coordenadas con 6 decimales).",
+        "Implementa las 3 vistas de views/api.py con JsonResponse (json_dumps_params ensure_ascii=False) y el 400 de consulta_corta.",
+        "Usa select_related para tipo, unidad, edificio y sede: una sola consulta por endpoint.",
+        "Pon en verde test_api.py y test_contrato.py."
+      ],
+      "aceptacion": [
+        "test_api y test_contrato pasan",
+        "Las respuestas tienen exactamente las claves de los fixtures"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_api apps.portal.tests.test_contrato"
+      ]
+    },
+    {
+      "id": "W1.2",
+      "agente": "A2",
+      "ola": 1,
+      "modelo": "intermedio",
+      "titulo": "Portal público: mapa, búsqueda y tema",
+      "depende": [
+        "W1.1"
+      ],
+      "archivos": [
+        "UbicaUAGRM/apps/portal/views/publico.py",
+        "UbicaUAGRM/apps/portal/templates/portal/home.html",
+        "UbicaUAGRM/apps/portal/static/portal/map.js",
+        "UbicaUAGRM/apps/portal/static/portal/css/portal.css"
+      ],
+      "endpoints": [
+        "E1"
+      ],
+      "pantallas": [
+        "P1-inicio"
+      ],
+      "pasos": [
+        "Implementa inicio con el contexto de inicio_contexto (sedes con conteo, categorías, URLs de la API y seleccion).",
+        "Reescribe home.html con la estructura de P1 y las URLs en data-url-ambientes, data-url-edificios, data-url-buscar y data-seleccion.",
+        "Reescribe map.js: carga edificios y ambientes, pinta por color de categoría, arma la lista y los filtros por sede.",
+        "Agrega la búsqueda con la API (debounce 250 ms, mínimo 2 letras) y los estados sin resultados y consulta corta.",
+        "Agrega selección con ventana, ?ambiente, selector Mapa/Satélite, Cerca de mí, leyenda y aviso de oficinas fuera de vista.",
+        "Crea portal.css con escritorio y hoja inferior en móvil, solo con var(--…).",
+        "Pon en verde test_publico.py y revisa a mano los dos temas en 1440 px y 390 px contra las capturas."
+      ],
+      "aceptacion": [
+        "test_publico pasa",
+        "Los 9 estados de P1 funcionan en claro y oscuro"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_publico"
+      ]
+    },
+    {
+      "id": "W1.3",
+      "agente": "A2",
+      "ola": 1,
+      "modelo": "intermedio",
+      "titulo": "Ficha pública con QR y página 404",
+      "depende": [
+        "O0.1",
+        "W0.1",
+        "W0.3"
+      ],
+      "archivos": [
+        "UbicaUAGRM/apps/portal/views/ficha.py",
+        "UbicaUAGRM/apps/portal/templates/portal/ficha.html",
+        "UbicaUAGRM/apps/portal/templates/404.html",
+        "UbicaUAGRM/apps/portal/static/portal/css/ficha.css",
+        "UbicaUAGRM/requirements/base.txt"
+      ],
+      "endpoints": [
+        "E5",
+        "E6"
+      ],
+      "pantallas": [
+        "P2-ficha"
+      ],
+      "pasos": [
+        "Agrega segno>=1.6 a requirements/base.txt e instálalo en el .venv.",
+        "Implementa ambiente_detalle (solo publicados; Http404 si no) con el contexto de ficha_contexto.",
+        "Implementa ambiente_qr con segno sobre la URL absoluta de la ficha y la descarga con ?descargar=1.",
+        "Crea ficha.html con la estructura de P2, el minimapa Leaflet y el botón Compartir (navigator.share o copia del enlace).",
+        "Crea 404.html y ficha.css con los textos y estados del contrato.",
+        "Pon en verde test_ficha.py."
+      ],
+      "aceptacion": [
+        "test_ficha pasa",
+        "El QR escaneado con un celular abre la ficha"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe -m pip install -r requirements.txt --quiet",
+        ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_ficha"
+      ]
+    },
+    {
+      "id": "W1.4",
+      "agente": "A3",
+      "ola": 1,
+      "modelo": "intermedio",
+      "titulo": "Acceso del personal",
+      "depende": [
+        "W0.1",
+        "W0.2"
+      ],
+      "archivos": [
+        "UbicaUAGRM/apps/portal/views/acceso.py",
+        "UbicaUAGRM/apps/portal/templates/portal/login.html",
+        "UbicaUAGRM/apps/portal/static/portal/css/acceso.css"
+      ],
+      "endpoints": [
+        "E7",
+        "E8"
+      ],
+      "pantallas": [
+        "P3-acceso"
+      ],
+      "pasos": [
+        "Implementa AccesoView y salir en views/acceso.py usando AccesoForm de apps/portal/forms.py (lo dejó W0.2; no lo cambies).",
+        "Distingue credenciales_invalidas de cuenta_sin_permiso con los mensajes exactos y sin iniciar sesión en el segundo caso.",
+        "Valida next con url_has_allowed_host_and_scheme y redirige a panel si no es seguro; con sesión staff, GET redirige a panel.",
+        "Reescribe login.html con la estructura de P3 (panel de marca con SVG de contornos y formulario) y el botón Mostrar/Ocultar contraseña.",
+        "Crea acceso.css (escritorio y móvil) solo con var(--…).",
+        "Pon en verde test_acceso.py."
+      ],
+      "aceptacion": [
+        "test_acceso pasa",
+        "Los 5 estados de P3 se ven como la captura"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_acceso"
+      ]
+    },
+    {
+      "id": "W1.5",
+      "agente": "A3",
+      "ola": 1,
+      "modelo": "intermedio",
+      "titulo": "Panel de oficinas y edición con mapa",
+      "depende": [
+        "W0.1",
+        "W0.2",
+        "O0.1",
+        "W1.4"
+      ],
+      "archivos": [
+        "UbicaUAGRM/apps/portal/forms.py",
+        "UbicaUAGRM/apps/portal/views/panel.py",
+        "UbicaUAGRM/apps/portal/templates/portal/dashboard.html",
+        "UbicaUAGRM/apps/portal/templates/portal/ambiente_form.html",
+        "UbicaUAGRM/apps/portal/templates/portal/office_form.html",
+        "UbicaUAGRM/apps/portal/static/portal/css/panel.css",
+        "UbicaUAGRM/apps/portal/static/portal/js/panel.js"
+      ],
+      "endpoints": [
+        "E9",
+        "E10",
+        "E11"
+      ],
+      "pantallas": [
+        "P4-panel",
+        "P5-editar"
+      ],
+      "pasos": [
+        "Completa AmbienteForm en forms.py (clean con Point 4326, listas de alias y servicios); no toques AccesoForm.",
+        "Implementa panel_inicio con resumen, filtros por estado y búsqueda sobre editables_por(request.user) y el estado sin perfil.",
+        "Implementa panel_publicacion (POST, permiso publicar_ambiente, 403 ambiente_ajeno) con los mensajes exactos.",
+        "Implementa panel_editar: AmbienteForm con lat/lon, full_clean del modelo para RN4/RN7 y edificios del grupo en json_script edificios-data.",
+        "Reescribe dashboard.html (P4) y crea ambiente_form.html (P5); elimina office_form.html.",
+        "Crea panel.js (punto arrastrable, lat/lon con 6 decimales, aviso fuera de edificio, botones deshabilitados al enviar) y panel.css.",
+        "Pon en verde test_panel.py sin romper test_acceso.py."
+      ],
+      "aceptacion": [
+        "test_panel y test_acceso pasan",
+        "Un editor no puede ver ni modificar ambientes de otro grupo"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_panel apps.portal.tests.test_acceso"
+      ]
+    },
+    {
+      "id": "Q2.1",
+      "agente": "A1",
+      "ola": 2,
+      "modelo": "intermedio",
+      "titulo": "Integración: retirar Office, limpiar y suite completa",
+      "depende": [
+        "O1.2",
+        "W1.2",
+        "W1.3",
+        "W1.5"
+      ],
+      "archivos": [
+        "UbicaUAGRM/apps/portal/models.py",
+        "UbicaUAGRM/apps/portal/migrations/0003_eliminar_office.py",
+        "UbicaUAGRM/apps/portal/admin.py",
+        "UbicaUAGRM/apps/portal/static/portal/site.css",
+        "UbicaUAGRM/README.md"
+      ],
+      "pantallas": [],
+      "pasos": [
+        "Busca «Office», «office_» y «site.css» en todo el repo: no debe quedar ningún uso fuera de los archivos de esta tarea.",
+        "Quita Office de models.py y su registro de admin.py; genera 0003_eliminar_office con makemigrations.",
+        "Elimina site.css.",
+        "Actualiza README.md con importar_gpkg, crear_roles, rutas y tema.",
+        "Corre la suite completa y check --deploy con config.settings.prod (variables de entorno de prueba en la sesión, no en archivos)."
+      ],
+      "aceptacion": [
+        "La suite completa pasa",
+        "No queda ninguna referencia a Office ni a site.css"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py check",
+        ".venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run",
+        ".venv\\Scripts\\python.exe manage.py test apps"
+      ]
+    }
+  ],
+  "FUERA_ALCANCE": [
+    "Capas punto_interes (entradas, extintores), area (canchas, jardines) y via (senderos): siguiente CU.",
+    "Fotos de ambientes y Supabase Storage.",
+    "Rutas del ítem 22 (camino del visitante o guía para no videntes).",
+    "Consultas espaciales tipo ArcMap en la web (Select by Attributes / by Location, buffer, crear capa desde selección) y gestión genérica de capas.",
+    "Layout e impresión del plano en PDF.",
+    "Registro público de usuarios o recuperación de contraseña por correo.",
+    "Despliegue en un servidor público y ejecución de migrate o importar_gpkg contra Supabase (lo hace el responsable, no los agentes)."
+  ]
+}

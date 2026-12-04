@@ -1,0 +1,5 @@
+{
+  "codigo": "piso_invalido",
+  "campo": "piso",
+  "mensaje": "El edificio CAMPUS-RTT tiene 1 piso(s): usa un valor entre 0 y 0."
+}
