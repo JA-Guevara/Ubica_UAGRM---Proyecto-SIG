@@ -17,11 +17,12 @@ button, input, textarea, select { font: inherit; }
     position: relative;
     overflow: hidden;
     min-height: 76px;
-    padding: 0 clamp(16px, 4vw, 56px);
+    padding: 10px clamp(16px, 3vw, 48px);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 10px 16px;
     background: var(--grad-cabecera);
     background-size: 160% 160%;
     color: #ffffff;
@@ -50,7 +51,7 @@ button, input, textarea, select { font: inherit; }
 }
 
 .marca, .brand, .nav { display: flex; align-items: center; }
-.brand { gap: 12px; min-width: 0; }
+.brand { gap: 12px; min-width: 0; flex-shrink: 0; }
 
 .brand-seal {
     width: 48px;
@@ -78,7 +79,11 @@ button, input, textarea, select { font: inherit; }
     text-overflow: ellipsis;
 }
 
-.nav { gap: 8px; flex-wrap: nowrap; }
+.nav { gap: 6px 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+@media (max-width: 1120px) {
+    .nav-link { padding: 6px 9px; font-size: 12.5px; }
+}
 
 .nav-link {
     padding: 8px 12px;

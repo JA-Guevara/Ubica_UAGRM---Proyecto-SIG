@@ -519,11 +519,13 @@
     position: absolute;
     z-index: 500;
     left: 50%;
-    top: 16px;
+    top: 66px;
     transform: translateX(-50%);
+    max-width: calc(100% - 110px);
     margin: 0;
     padding: 10px 14px;
     border: 1px solid var(--color-borde);
+    border-top: 3px solid var(--color-acento);
     border-radius: var(--radio-sm);
     background: var(--color-superficie);
     color: var(--color-texto);

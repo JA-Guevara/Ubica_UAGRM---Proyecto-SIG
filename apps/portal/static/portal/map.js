@@ -59,6 +59,14 @@
         attributionControl: true,
     }).setView([-17.7826, -63.1821], 16);
 
+    [".mapa-controles-izq", ".mapa-controles-der", ".mapa-leyenda", ".fuera-vista", ".mapa-status"].forEach(function (sel) {
+        var ctrlEl = contenedor.querySelector(sel);
+        if (ctrlEl && window.L.DomEvent) {
+            window.L.DomEvent.disableClickPropagation(ctrlEl);
+            window.L.DomEvent.disableScrollPropagation(ctrlEl);
+        }
+    });
+
     const mapasBaseEl = document.getElementById("mapas-base");
     const mapasBase = mapasBaseEl ? JSON.parse(mapasBaseEl.textContent) : {};
     const cfgCalles = mapasBase.calles || {};
@@ -180,7 +188,6 @@
     }
 
     function activarModoElegirUbicacion(razon) {
-        modoElegirUbicacion = true;
         contenedor.classList.add("mapa-eligiendo-punto");
         if (locateBtn) locateBtn.classList.add("is-active");
         mostrarMensajeEstado(
@@ -199,6 +206,7 @@
                 }
             ]
         );
+        window.setTimeout(function () { modoElegirUbicacion = true; }, 0);
     }
 
     mapa.on("click", function (ev) {
@@ -206,14 +214,18 @@
         fijarUbicacionUsuario(ev.latlng.lat, ev.latlng.lng, "Punto elegido en mapa");
     });
 
-    function obtenerUbicacion() {
+    function obtenerUbicacion(ev) {
+        if (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+        }
         if (modoElegirUbicacion) {
             desactivarModoPunto();
             if (estadoMapa) estadoMapa.hidden = true;
             return;
         }
         if (!window.isSecureContext || !navigator.geolocation) {
-            activarModoElegirUbicacion("GPS automático requiere HTTPS.");
+            activarModoElegirUbicacion("GPS automático requiere HTTPS:");
             return;
         }
         mostrarMensajeEstado("Obteniendo tu ubicación...", [
@@ -222,7 +234,7 @@
         navigator.geolocation.getCurrentPosition(function (position) {
             fijarUbicacionUsuario(position.coords.latitude, position.coords.longitude, "Tu GPS");
         }, function () {
-            activarModoElegirUbicacion("Sin permiso GPS.");
+            activarModoElegirUbicacion("Sin permiso GPS:");
         }, { enableHighAccuracy: true, timeout: 6000 });
     }
 

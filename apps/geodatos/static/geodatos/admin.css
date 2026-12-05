@@ -1,4 +1,5 @@
-:root {
+:root,
+html[data-theme="light"] {
     --primary: #143560;
     --secondary: #8f1629;
     --accent: #d7b76b;
@@ -66,7 +67,7 @@
     color: #ffffff !important;
 }
 
-[data-theme="dark"] {
+html[data-theme="dark"] {
     --primary: #3b82f6;
     --secondary: #991b1b;
     --accent: #d7b76b;
@@ -76,4 +77,30 @@
     --link-fg: #93c5fd;
     --link-hover-color: #f6e3ae;
     --link-selected-fg: #f8fafc;
+    --body-fg: #e2e8f0;
+}
+
+html[data-theme="dark"] a:link,
+html[data-theme="dark"] a:visited {
+    color: #93c5fd;
+}
+
+@media (prefers-color-scheme: dark) {
+    html[data-theme="auto"] {
+        --primary: #3b82f6;
+        --secondary: #991b1b;
+        --accent: #d7b76b;
+        --primary-fg: #f8fafc;
+        --header-color: #f8fafc;
+        --header-link-color: #f6e3ae;
+        --link-fg: #93c5fd;
+        --link-hover-color: #f6e3ae;
+        --link-selected-fg: #f8fafc;
+        --body-fg: #e2e8f0;
+    }
+
+    html[data-theme="auto"] a:link,
+    html[data-theme="auto"] a:visited {
+        color: #93c5fd;
+    }
 }
