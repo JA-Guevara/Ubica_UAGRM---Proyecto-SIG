@@ -281,6 +281,10 @@ class MotorSigTests(TestCase):
         self.assertNotContains(r_visor_anon, 'id="btn-nueva-capa"')
         self.assertNotContains(r_visor_anon, 'id="btn-importar-capa"')
         self.assertContains(r_visor_anon, 'Consulta pública en WGS84')
+        self.assertContains(r_visor_anon, 'WGS 84 · EPSG:4326')
+        self.assertContains(r_visor_anon, 'id="btn-grilla-wgs84"')
+        self.assertContains(r_visor_anon, 'id="spatial-edif-list"')
+        self.assertContains(r_visor_anon, 'id="buffer-capa"')
 
         r_geo_anon = self.client.get(reverse('api_sig_capa_geojson', args=['sys:ambientes']))
         self.assertEqual(r_geo_anon.status_code, 200)

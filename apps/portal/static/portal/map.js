@@ -16,6 +16,8 @@
     let capaMarcadores = null;
     let capaSeleccion = null;
     let capaRutaPortal = null;
+    let capaRadioPortal = null;
+    let radioPortalM = 300;
     const capasExtraLeaflet = new Map();
     let ubicacionUsuario = null;
     let modoElegirUbicacion = false;
@@ -157,6 +159,9 @@
         desactivarModoPunto();
         const punto = [lat, lon];
         if (ubicacionUsuario) mapa.removeLayer(ubicacionUsuario);
+        if (capaRadioPortal) capaRadioPortal.clearLayers();
+        else capaRadioPortal = window.L.layerGroup().addTo(mapa);
+
         ubicacionUsuario = window.L.circleMarker(punto, {
             radius: 8,
             color: "var(--color-fondo)",
@@ -164,12 +169,24 @@
             fillColor: "var(--color-foco)",
             fillOpacity: 1,
         }).addTo(mapa);
-        ubicacionUsuario.bindTooltip(tituloOrigen || "Tu ubicación", { direction: "top" });
-        mapa.setView(punto, Math.max(mapa.getZoom(), 17));
+        ubicacionUsuario.bindTooltip(
+            (tituloOrigen || "Tu ubicación") + " · WGS84 " + lat.toFixed(5) + "°, " + lon.toFixed(5) + "°",
+            { direction: "top" }
+        );
+
+        const circulo = window.L.circle(punto, {
+            radius: radioPortalM,
+            color: "#1F6FEB",
+            weight: 2,
+            fillColor: "#1F6FEB",
+            fillOpacity: 0.12,
+            interactive: false,
+        }).addTo(capaRadioPortal);
 
         const visibles = ambientesVisibles().filter(function (ambiente) {
             return ambiente.geometry && ambiente.geometry.coordinates;
         });
+        const dentroRadio = [];
         let cercano = null;
         visibles.forEach(function (ambiente) {
             const coordenadas = ambiente.geometry.coordinates;
@@ -178,23 +195,90 @@
             if (!cercano || distancia < cercano.distancia) {
                 cercano = { ambiente: ambiente, distancia: distancia };
             }
+            if (distancia <= radioPortalM) {
+                dentroRadio.push({ ambiente: ambiente, distancia: distancia });
+            }
         });
-        if (cercano) {
-            const metros = cercano.distancia < 1000
-                ? Math.round(cercano.distancia) + " m"
-                : (cercano.distancia / 1000).toFixed(1) + " km";
-            seleccionarAmbiente(cercano.ambiente, false);
-            mostrarMensajeEstado(
-                (tituloOrigen || "Tu ubicación") +
-                    " · Oficina más cercana: «" +
-                    cercano.ambiente.properties.nombre +
-                    "» (" + metros + " en línea recta).",
-                [{ label: "Cerrar", onClick: function () { estadoMapa.hidden = true; } }]
-            );
+        dentroRadio.sort(function (a, b) { return a.distancia - b.distancia; });
+
+        if (circulo.getBounds().isValid()) {
+            mapa.fitBounds(circulo.getBounds(), { padding: [45, 45], maxZoom: 18 });
         } else {
-            mostrarMensajeEstado("Ubicación fijada en el mapa.", [
-                { label: "Cerrar", onClick: function () { estadoMapa.hidden = true; } }
-            ]);
+            mapa.setView(punto, Math.max(mapa.getZoom(), 17));
+        }
+
+        if (cercano && cercano.ambiente.geometry) {
+            const cCerc = cercano.ambiente.geometry.coordinates;
+            window.L.polyline([punto, [cCerc[1], cCerc[0]]], {
+                color: "#D1242F",
+                weight: 2.5,
+                dashArray: "6 5",
+                interactive: false,
+            }).addTo(capaRadioPortal);
+        }
+
+        if (estadoMapa) {
+            estadoMapa.hidden = false;
+            estadoMapa.replaceChildren();
+            const resumen = document.createElement("div");
+            if (cercano) {
+                const metros = cercano.distancia < 1000
+                    ? Math.round(cercano.distancia) + " m"
+                    : (cercano.distancia / 1000).toFixed(1) + " km";
+                seleccionarAmbiente(cercano.ambiente, false);
+                resumen.textContent = (tituloOrigen || "Tu ubicación")
+                    + " · " + dentroRadio.length + " oficina(s) en " + radioPortalM + " m"
+                    + " · Más cercana: «" + cercano.ambiente.properties.nombre + "» (" + metros + ").";
+            } else {
+                resumen.textContent = (tituloOrigen || "Ubicación") + ": sin oficinas en el filtro actual.";
+            }
+            estadoMapa.appendChild(resumen);
+
+            const filaRadios = document.createElement("div");
+            filaRadios.className = "portal-radio-fila";
+            const etiRadio = document.createElement("span");
+            etiRadio.textContent = "Radio:";
+            etiRadio.style.fontSize = "11.5px";
+            etiRadio.style.fontWeight = "700";
+            filaRadios.appendChild(etiRadio);
+            [150, 300, 500, 1000].forEach(function (rM) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "btn-portal-radio" + (radioPortalM === rM ? " is-active" : "");
+                b.textContent = rM >= 1000 ? (rM / 1000) + " km" : rM + " m";
+                b.addEventListener("click", function () {
+                    radioPortalM = rM;
+                    fijarUbicacionUsuario(lat, lon, tituloOrigen);
+                });
+                filaRadios.appendChild(b);
+            });
+            const btnLimpiar = document.createElement("button");
+            btnLimpiar.type = "button";
+            btnLimpiar.textContent = "Limpiar";
+            btnLimpiar.style.marginLeft = "auto";
+            btnLimpiar.addEventListener("click", function () {
+                if (capaRadioPortal) capaRadioPortal.clearLayers();
+                if (ubicacionUsuario) { mapa.removeLayer(ubicacionUsuario); ubicacionUsuario = null; }
+                estadoMapa.hidden = true;
+            });
+            filaRadios.appendChild(btnLimpiar);
+            estadoMapa.appendChild(filaRadios);
+
+            if (dentroRadio.length) {
+                const filaHits = document.createElement("div");
+                filaHits.className = "portal-radio-fila";
+                dentroRadio.slice(0, 5).forEach(function (hit) {
+                    const hb = document.createElement("button");
+                    hb.type = "button";
+                    hb.className = "btn-portal-hit";
+                    hb.textContent = hit.ambiente.properties.nombre + " (" + Math.round(hit.distancia) + " m)";
+                    hb.addEventListener("click", function () {
+                        seleccionarAmbiente(hit.ambiente, true);
+                    });
+                    filaHits.appendChild(hb);
+                });
+                estadoMapa.appendChild(filaHits);
+            }
         }
     }
 
@@ -692,12 +776,19 @@
         return { este: este, norte: norte };
     }
 
+    function actualizarPortalCoordsWgs84(lat, lon) {
+        if (!coordsEl) return;
+        const utm = latLonAUtm20S(lat, lon);
+        coordsEl.textContent = "WGS 84 (EPSG:4326): " + lat.toFixed(5) + "°, " + lon.toFixed(5)
+            + "° · UTM 20S: E " + utm.este.toFixed(0) + ", N " + utm.norte.toFixed(0);
+    }
+
     if (coordsEl) {
+        const cIni = mapa.getCenter();
+        actualizarPortalCoordsWgs84(cIni.lat, cIni.lng);
         mapa.on("mousemove", function (ev) {
             if (!ev || !ev.latlng) return;
-            const utm = latLonAUtm20S(ev.latlng.lat, ev.latlng.lng);
-            coordsEl.textContent = "WGS84: " + ev.latlng.lat.toFixed(5) + ", " + ev.latlng.lng.toFixed(5)
-                + " · UTM 20S: E " + utm.este.toFixed(0) + ", N " + utm.norte.toFixed(0);
+            actualizarPortalCoordsWgs84(ev.latlng.lat, ev.latlng.lng);
         });
     }
 

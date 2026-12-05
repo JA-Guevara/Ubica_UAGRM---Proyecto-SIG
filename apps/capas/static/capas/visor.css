@@ -355,6 +355,73 @@
     gap: 6px;
 }
 
+.visor-srs-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 11px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    background: var(--color-acento);
+    color: #ffffff;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    box-shadow: var(--sombra-suave);
+}
+
+.visor-herramientas-rapidas .btn.is-active {
+    background: var(--grad-primario);
+    color: #ffffff;
+    border-color: var(--color-marca);
+}
+
+.radio-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.radio-chip {
+    padding: 4px 8px;
+    font-weight: 700;
+}
+
+.radio-chip.is-active {
+    background: var(--color-acento);
+    color: #ffffff;
+    border-color: var(--color-acento);
+}
+
+.wgs84-tick-label {
+    background: rgba(11, 28, 56, 0.78);
+    color: #ffffff;
+    border: 1px solid rgba(215, 183, 107, 0.55);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.resultado-item--destacado {
+    border-color: var(--color-acento);
+    background: var(--color-acento-suave);
+    font-weight: 700;
+}
+
+.resultado-dist-pill {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--color-marca-suave);
+    color: var(--color-texto-titulo);
+    font-size: 11px;
+    font-weight: 700;
+}
+
 .selector-mapa {
     display: inline-flex;
     padding: 3px;

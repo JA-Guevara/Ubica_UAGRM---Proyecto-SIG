@@ -154,12 +154,42 @@
             </div>
 
             <div class="bloque-herramienta">
-                <h3>Buffer y entidad más cercana (RF-22)</h3>
+                <h3>Consulta por Radio · Buffer WGS84 (RF-22)</h3>
+                <div class="radio-chips" role="group" aria-label="Radios rápidos en metros">
+                    <button type="button" class="btn-mini radio-chip is-active" data-radio="100">100 m</button>
+                    <button type="button" class="btn-mini radio-chip" data-radio="300">300 m</button>
+                    <button type="button" class="btn-mini radio-chip" data-radio="500">500 m</button>
+                    <button type="button" class="btn-mini radio-chip" data-radio="1000">1 km</button>
+                    <button type="button" class="btn-mini radio-chip" data-radio="2000">2 km</button>
+                </div>
+                <div class="regla-grid">
+                    <label class="campo-etiqueta">Radio (metros)
+                        <input id="buffer-radio" class="campo" type="number" min="5" max="5000" value="100" title="Radio en metros">
+                    </label>
+                    <label class="campo-etiqueta">Filtrar capa
+                        <select id="buffer-capa" class="campo">
+                            <option value="">Todas las capas</option>
+                        </select>
+                    </label>
+                </div>
                 <div class="fila-inline">
-                    <input id="buffer-radio" class="campo" type="number" min="5" max="5000" value="100" title="Radio en metros">
-                    <button type="button" class="btn btn--sm" id="btn-modo-buffer">Clic en mapa</button>
+                    <button type="button" class="btn btn--sm btn--primario" id="btn-modo-buffer">Clic en mapa</button>
+                    <button type="button" class="btn btn--sm" id="btn-buffer-gps" title="Usar GPS o centro del Campus">GPS / Campus</button>
+                    <button type="button" class="btn btn--sm" id="btn-mas-cercana" title="Ubicar entidad más cercana desde un clic">Más cercana</button>
                 </div>
                 <div id="buffer-resultado" class="lista-compacta"></div>
+                <button type="button" class="btn btn--sm" id="btn-limpiar-buffer" hidden>Limpiar radio del mapa</button>
+            </div>
+
+            <div class="bloque-herramienta">
+                <h3>Entidades dentro de un Edificio</h3>
+                <label class="campo-etiqueta">Edificio (Punto en Polígono PostGIS)
+                    <select id="spatial-edif-list" class="campo">
+                        <option value="">— Seleccionar edificio —</option>
+                    </select>
+                </label>
+                <div id="spatial-edif-resultado" class="lista-compacta"></div>
+                <button type="button" class="btn btn--sm" id="btn-limpiar-espacial" hidden>Limpiar consulta espacial</button>
             </div>
 
             <div class="bloque-herramienta">
@@ -303,8 +333,10 @@
                     <button type="button" data-base="calles" class="is-active">Mapa</button>
                     <button type="button" data-base="satelite">Satélite</button>
                 </div>
+                <span class="visor-srs-badge" id="visor-srs-badge" title="Sistema de Referencia Espacial oficial del mapa: WGS 84 (EPSG:4326)">WGS 84 · EPSG:4326</span>
                 <div class="visor-herramientas-rapidas">
                     <button type="button" class="btn btn--sm" id="btn-fit-all" title="Encuadrar todas las capas cargadas">⤢ Ver todo</button>
+                    <button type="button" class="btn btn--sm is-active" id="btn-grilla-wgs84" title="Mostrar u ocultar cuadrícula de coordenadas WGS 84 (Lat/Lon)"># Grilla WGS84</button>
                     <button type="button" class="btn btn--sm" id="btn-ir-xy" title="Ubicar coordenada WGS84 o UTM Zona 20S">Ir a XY</button>
                     <button type="button" class="btn btn--sm" id="btn-identificar">Identificar: ON</button>
                     <button type="button" class="btn btn--sm" id="btn-toggle-tabla">Tabla de atributos</button>
@@ -312,7 +344,7 @@
                 </div>
             </div>
             <div class="visor-estado-barra">
-                <span id="visor-coords">WGS84 · —</span>
+                <span id="visor-coords">WGS 84 (EPSG:4326) · —</span>
                 <span id="visor-banner" class="visor-banner" hidden></span>
             </div>
         </div>

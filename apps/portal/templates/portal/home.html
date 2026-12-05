@@ -133,6 +133,7 @@
                     <div id="capas-portal-lista" class="capas-portal-lista"></div>
                 </div>
             </div>
+            <span class="portal-srs-badge" id="portal-srs-badge" title="Sistema de Referencia Espacial oficial: WGS 84 (EPSG:4326)">WGS 84 · EPSG:4326</span>
         </div>
         <div class="mapa-controles-der">
             <div class="controles-zoom">
@@ -156,7 +157,7 @@
         </aside>
         {% endif %}
         {% if portal_cfg.mostrar_coordenadas %}
-        <div class="portal-coords" id="portal-coords" aria-live="off">WGS84 · Lat — · Lon —</div>
+        <div class="portal-coords" id="portal-coords" aria-live="off">WGS 84 (EPSG:4326) · Lat — · Lon —</div>
         {% endif %}
         <p class="fuera-vista" id="outside-view" hidden></p>
         <p class="mapa-status" id="map-status" role="alert" hidden></p>
