@@ -6,13 +6,15 @@
     }
 
     function actualizarBoton() {
-        var boton = document.querySelector('[data-accion="tema"]');
-        if (!boton) return;
         var oscuro = temaActual() === 'dark';
-        boton.setAttribute(
-            'aria-label',
-            oscuro ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
-        );
+        document.querySelectorAll('[data-accion="tema"]').forEach(function (boton) {
+            var etiqueta = oscuro ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
+            boton.setAttribute('aria-label', etiqueta);
+            boton.setAttribute('title', etiqueta);
+            boton.setAttribute('aria-pressed', oscuro ? 'true' : 'false');
+            var ico = boton.querySelector('span');
+            if (ico) ico.textContent = oscuro ? '☀' : '☾';
+        });
     }
 
     actualizarBoton();

@@ -22,4 +22,24 @@ urlpatterns = [
         panel.panel_editar,
         name='panel_editar',
     ),
+    path(
+        'panel/capas/<str:codigo>/publicar/',
+        panel.panel_capa_publicacion,
+        name='panel_capa_publicacion',
+    ),
+    path(
+        'panel/capas/<str:codigo>/eliminar/',
+        panel.panel_capa_eliminar,
+        name='panel_capa_eliminar',
+    ),
+    path(
+        'panel/entidad/<str:tipo>/<int:pk>/publicar/',
+        panel.panel_entidad_publicacion,
+        name='panel_entidad_publicacion',
+    ),
+    path(
+        'panel/vicerrectorado/sincronizar/',
+        panel.panel_sincronizar_vicerrectorado,
+        name='panel_sincronizar_vicerrectorado',
+    ),
 ]

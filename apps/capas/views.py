@@ -1,7 +1,9 @@
 """Vistas del Visor SIG, Layout imprimible, OpenAPI y endpoints REST/GeoJSON."""
 import json
+from pathlib import Path
 
-from django.contrib.gis.geos import GeometryCollection, Point
+from django.conf import settings
+from django.contrib.gis.geos import GEOSGeometry, GeometryCollection, Point
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Sum
 from django.http import HttpResponse, JsonResponse
@@ -114,14 +116,66 @@ def visor(request):
     )
 
 
+def _campus_oficial_geojson():
+    """Lee el polígono oficial OSM del Campus Universitario UAGRM (45.52 ha) si está disponible."""
+    ruta = Path(settings.BASE_DIR) / 'data' / 'vicerrectorado' / 'campus_uagrm.geojson'
+    if not ruta.exists():
+        return None
+    try:
+        fc = json.loads(ruta.read_text(encoding='utf-8'))
+        features = fc.get('features') or []
+        return features[0] if features else None
+    except Exception:
+        return None
+
+
+def _sede_en_santacruz_uagrm(geoms):
+    """Indica si las geometrías de una sede corresponden al campus real de Santa Cruz."""
+    if not geoms:
+        return True
+    try:
+        c = geoms[0].centroid
+        return -63.23 <= c.x <= -63.16 and -17.81 <= c.y <= -17.74
+    except Exception:
+        return False
+
+
 def _campus_uagrm_geojson():
-    """Genera perímetros institucionales UAGRM por sede a partir de edificios y predios en PostGIS."""
+    """Genera perímetros institucionales UAGRM priorizando el límite oficial completo de 45.52 ha."""
     features = []
+    campus_osm = _campus_oficial_geojson()
+    campus_emitido = False
+
     for sede in Sede.objects.all().order_by('codigo'):
         geoms = [e.geom for e in Edificio.objects.filter(sede=sede, geom__isnull=False)]
         geoms.extend(a.geom for a in Area.objects.filter(sede=sede, publicado=True, geom__isnull=False))
         if not geoms:
             geoms.extend(amb.geom for amb in Ambiente.objects.filter(sede=sede, publicado=True, geom__isnull=False))
+
+        if sede.codigo == 'CAMPUS' and campus_osm and _sede_en_santacruz_uagrm(geoms):
+            geom_dict = campus_osm.get('geometry')
+            area_m2 = 455200.0
+            try:
+                g = GEOSGeometry(json.dumps(geom_dict), srid=4326)
+                area_m2 = round(float(g.transform(32720, clone=True).area), 2)
+            except Exception:
+                pass
+            features.append({
+                'type': 'Feature',
+                'id': 'CAMPUS',
+                'geometry': geom_dict,
+                'properties': {
+                    'codigo': 'CAMPUS',
+                    'nombre': 'Universidad Autónoma Gabriel René Moreno · Campus Universitario y Central',
+                    'sede': sede.nombre,
+                    'area_m2': area_m2,
+                    'area_ha': round(area_m2 / 10000.0, 2),
+                    'fuente': 'OpenStreetMap (rel. 3366971) + PostGIS UAGRM',
+                },
+            })
+            campus_emitido = True
+            continue
+
         if not geoms:
             continue
         try:
@@ -142,9 +196,33 @@ def _campus_uagrm_geojson():
                 'nombre': f'Universidad UAGRM · {sede.nombre}',
                 'sede': sede.nombre,
                 'area_m2': area_m2,
+                'area_ha': round(area_m2 / 10000.0, 2),
+                'fuente': 'PostGIS UbicaUAGRM',
+            },
+        })
+
+    if not campus_emitido and campus_osm and not features:
+        geom_dict = campus_osm.get('geometry')
+        features.append({
+            'type': 'Feature',
+            'id': 'CAMPUS',
+            'geometry': geom_dict,
+            'properties': {
+                'codigo': 'CAMPUS',
+                'nombre': 'Universidad Autónoma Gabriel René Moreno · Campus Universitario y Central',
+                'sede': 'Campus Universitario',
+                'area_m2': 455200.0,
+                'area_ha': 45.52,
+                'fuente': 'OpenStreetMap (rel. 3366971)',
             },
         })
     return {'type': 'FeatureCollection', 'features': features}
+
+
+@require_GET
+def api_sig_campus(request):
+    """GeoJSON oficial del perímetro del Campus UAGRM y sus sedes."""
+    return _json(_campus_uagrm_geojson())
 
 
 @require_GET
@@ -236,6 +314,8 @@ def api_sig_capa_crear(request):
             campos=campos,
             simbologia=simbologia,
             orden=100 + Capa.objects.count() * 10,
+            visible=bool(datos.get('visible', True)),
+            publicada=bool(datos.get('publicada', True)),
             grupo=grupo,
             creado_por=request.user,
         )
@@ -261,6 +341,7 @@ def api_sig_capa_importar(request):
         srid_csv = int(request.POST.get('srid') or 4326)
         grupo_id = request.POST.get('grupo_id')
         grupo = Grupo.objects.filter(pk=grupo_id).first() if grupo_id else None
+        publicar = str(request.POST.get('publicar', '1')).strip().lower() not in ('0', 'false', 'no')
         capa, total = importar_archivo_capa(
             archivo,
             nombre=nombre,
@@ -270,7 +351,11 @@ def api_sig_capa_importar(request):
             srid_csv=srid_csv,
             capa_origen=(request.POST.get('capa') or '').strip() or None,
         )
-        return _json({'capa': obtener_capa_meta(f'cap:{capa.codigo}'), 'importadas': total}, status=201)
+        if not publicar:
+            capa.publicada = False
+            capa.visible = False
+            capa.save(update_fields=['publicada', 'visible', 'actualizado_en'])
+        return _json({'capa': obtener_capa_meta(f'cap:{capa.codigo}', usuario=request.user), 'importadas': total}, status=201)
     except PermissionDenied as exc:
         return _json({'error': str(exc)}, status=403)
     except (ValidationError, ValueError) as exc:

@@ -45,6 +45,13 @@ def generar_esquema_openapi(base_url=''):
                     'responses': {'200': {'description': 'Catálogo de capas con esquemas y simbología'}},
                 }
             },
+            '/api/sig/campus/geojson/': {
+                'get': {
+                    'tags': ['Motor de capas'],
+                    'summary': 'Perímetro predial oficial del Campus UAGRM (45.52 ha) y sedes en WGS84 (EPSG:4326)',
+                    'responses': {'200': {'description': 'FeatureCollection GeoJSON del campus universitario'}},
+                }
+            },
             '/api/sig/capas/crear/': {
                 'post': {
                     'tags': ['Motor de capas'],

@@ -3,11 +3,23 @@
 
 {% block branding %}
 <h1 id="site-name">
-  <a href="{% url 'admin:index' %}">
-    <img src="{% static 'portal/images/uagrm-escudo.svg' %}" alt="" width="36" height="36">
-    UbicaUAGRM · Administración
+  <a href="{% url 'admin:index' %}" class="uagrm-admin-brand">
+    <img src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="Escudo UAGRM" width="38" height="38">
+    <span>
+      <strong>UbicaUAGRM · Administración SIG</strong>
+      <small>Universidad Autónoma Gabriel René Moreno · PostGIS</small>
+    </span>
   </a>
 </h1>
+{% endblock %}
+
+{% block nav-global %}
+<nav class="uagrm-admin-shortcuts" aria-label="Accesos rápidos SIG">
+  <a href="{% url 'panel' %}">Centro SIG (/panel/)</a>
+  <a href="{% url 'home' %}">Portal Global (/)</a>
+  <a href="{% url 'visor' %}">Visor SIG</a>
+  <a href="{% url 'visor_layout' %}">Plano Cartográfico</a>
+</nav>
 {% endblock %}
 
 {% block extrastyle %}

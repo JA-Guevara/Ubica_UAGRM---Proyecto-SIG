@@ -1,21 +1,37 @@
+import io
 import json
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.core.serializers import serialize
-from django.http import HttpResponseForbidden
+from django.db.models import Count
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.geodatos.models import Ambiente, Edificio
+from apps.capas.consultas import listar_capas
+from apps.capas.models import Capa, Entidad
+from apps.capas.plantillas import PLANTILLAS_CAPA
+from apps.capas.services import registrar_cambio
+from apps.capas.views import _campus_uagrm_geojson
+from apps.geodatos.models import Ambiente, Area, Edificio, Grupo, PuntoInteres, Via
 
 from ..forms import AmbienteForm
+
+MODULOS_VALIDOS = ("oficinas", "capas", "cargar", "visualizar", "infraestructura")
 
 
 def _panel_contexto(request, ambientes=None):
     es_administrador = request.user.is_superuser
     perfil = getattr(request.user, "perfilusuario", None)
     grupo = None if es_administrador else getattr(perfil, "grupo", None)
+
+    modulo = request.GET.get("modulo", "oficinas")
+    if modulo not in MODULOS_VALIDOS or not es_administrador:
+        modulo = "oficinas"
 
     if ambientes is None:
         ambientes = Ambiente.objects.editables_por(request.user)
@@ -69,10 +85,11 @@ def _panel_contexto(request, ambientes=None):
 
     sedes = {edificio.sede_id for edificio in edificios if edificio.sede_id}
 
-    return {
+    ctx = {
         "grupo": grupo,
         "es_administrador": es_administrador,
         "sin_perfil": perfil is None and not es_administrador,
+        "modulo": modulo,
         "resumen": {
             "publicadas": publicadas,
             "borradores": borradores,
@@ -89,6 +106,63 @@ def _panel_contexto(request, ambientes=None):
         },
         "ambientes": ambientes,
     }
+
+    if es_administrador:
+        capas_sig = listar_capas(usuario=request.user)
+        capas_dinamicas = list(
+            Capa.objects.select_related("grupo", "creado_por")
+            .annotate(total_entidades=Count("entidades"))
+            .order_by("orden", "codigo")
+        )
+        puntos_lista = list(
+            PuntoInteres.objects.select_related("tipo_punto", "edificio", "sede", "grupo").order_by("codigo")[:60]
+        )
+        areas_lista = list(
+            Area.objects.select_related("tipo_area", "sede", "grupo").order_by("codigo")[:60]
+        )
+        vias_lista = list(
+            Via.objects.select_related("tipo_via", "sede", "grupo").order_by("codigo")[:60]
+        )
+        edificios_lista = list(
+            Edificio.objects.select_related("sede", "grupo").order_by("codigo")
+        )
+        usuarios_lista = list(
+            get_user_model().objects.select_related("perfilusuario__grupo").order_by("username")
+        )
+        grupos_lista = list(Grupo.objects.all().order_by("id"))
+        capas_publicadas = sum(
+            1 for c in capas_sig if c.get("es_sistema") or c.get("publicada")
+        )
+        entidades_total = (
+            len(todos)
+            + len(edificios_lista)
+            + PuntoInteres.objects.count()
+            + Area.objects.count()
+            + Via.objects.count()
+            + Entidad.objects.count()
+        )
+        ctx.update(
+            {
+                "capas_sig": capas_sig,
+                "capas_dinamicas": capas_dinamicas,
+                "plantillas_sig": PLANTILLAS_CAPA,
+                "puntos_lista": puntos_lista,
+                "areas_lista": areas_lista,
+                "vias_lista": vias_lista,
+                "edificios_lista": edificios_lista,
+                "usuarios_lista": usuarios_lista,
+                "grupos_lista": grupos_lista,
+                "campus_uagrm_geojson": _campus_uagrm_geojson(),
+                "resumen_sig": {
+                    "capas_total": len(capas_sig),
+                    "capas_publicadas": capas_publicadas,
+                    "entidades_total": entidades_total,
+                    "capas_dinamicas": len(capas_dinamicas),
+                },
+            }
+        )
+
+    return ctx
 
 
 @staff_member_required(login_url="login")
@@ -203,3 +277,75 @@ def panel_editar(request, codigo):
             "edificios_geojson": edificios_geojson,
         },
     )
+
+
+@staff_member_required(login_url="login")
+@require_POST
+def panel_capa_publicacion(request, codigo):
+    """Alterna la publicación global de una capa SIG dinámica en el portal / y el visor."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Solo el administrador puede publicar o retirar capas SIG.")
+    capa = get_object_or_404(Capa, codigo=codigo)
+    capa.publicada = not capa.publicada
+    capa.visible = capa.publicada
+    capa.save(update_fields=["publicada", "visible", "actualizado_en"])
+    registrar_cambio(
+        f"cap:{capa.codigo}",
+        capa.codigo,
+        "propiedades",
+        usuario=request.user,
+        nuevos={"publicada": capa.publicada, "visible": capa.visible},
+    )
+    if capa.publicada:
+        messages.success(request, f"Capa «{capa.nombre}» publicada: ya aparece en el Portal Global (/) y Visor SIG.")
+    else:
+        messages.success(request, f"Capa «{capa.nombre}» retirada del Portal Global (/) (sigue visible para administradores).")
+    return redirect(f"{reverse('panel')}?modulo=capas")
+
+
+@staff_member_required(login_url="login")
+@require_POST
+def panel_capa_eliminar(request, codigo):
+    """Elimina una capa dinámica creada o importada en PostGIS (solo Administrador)."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Solo el administrador puede eliminar capas SIG.")
+    capa = get_object_or_404(Capa, codigo=codigo)
+    nombre = capa.nombre
+    capa.delete()
+    messages.success(request, f"Capa «{nombre}» eliminada del catálogo SIG.")
+    return redirect(f"{reverse('panel')}?modulo=capas")
+
+
+@staff_member_required(login_url="login")
+@require_POST
+def panel_entidad_publicacion(request, tipo, pk):
+    """Publica o retira del Portal Global puntos de interés, áreas o senderos del campus."""
+    modelos = {"punto": PuntoInteres, "area": Area, "via": Via}
+    modelo = modelos.get(tipo)
+    if modelo is None:
+        raise Http404("Tipo de entidad inválido.")
+    obj = get_object_or_404(modelo, pk=pk)
+    if not request.user.is_superuser and not obj.puede_editar(request.user):
+        return HttpResponseForbidden("No tienes permiso sobre esta entidad.")
+    obj.publicado = not obj.publicado
+    obj.save(update_fields=["publicado", "actualizado_en"])
+    estado_txt = "publicada en el Portal Global" if obj.publicado else "retirada del Portal Global"
+    messages.success(request, f"«{obj.nombre or obj.codigo}» quedó {estado_txt}.")
+    return redirect(f"{reverse('panel')}?modulo=infraestructura")
+
+
+@staff_member_required(login_url="login")
+@require_POST
+def panel_sincronizar_vicerrectorado(request):
+    """Sincroniza y actualiza las capas oficiales del Vicerrectorado (oficinas, edificios y entorno)."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Solo el administrador puede sincronizar datos oficiales del Vicerrectorado.")
+    salida = io.StringIO()
+    call_command("cargar_datos_vicerrectorado", stdout=salida)
+    resumen = salida.getvalue().strip().splitlines()
+    detalle = resumen[-1] if resumen else "Capas sincronizadas."
+    messages.success(
+        request,
+        f"Sincronización oficial del Vicerrectorado completada ({detalle}). Portal Global actualizado.",
+    )
+    return redirect(f"{reverse('panel')}?modulo=cargar")

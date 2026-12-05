@@ -288,6 +288,92 @@
     z-index: 500;
     top: 16px;
     left: 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.capas-portal-wrap {
+    position: relative;
+}
+
+.capas-portal-btn {
+    height: 40px;
+    padding: 0 13px;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-sm);
+    background: var(--color-superficie);
+    color: var(--color-texto-titulo);
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: var(--sombra);
+    cursor: pointer;
+    transition: background var(--transicion), border-color var(--transicion);
+}
+
+.capas-portal-btn:hover,
+.capas-portal-btn[aria-expanded="true"] {
+    background: var(--grad-primario);
+    color: #ffffff;
+    border-color: transparent;
+}
+
+.capas-portal-menu {
+    position: absolute;
+    top: 46px;
+    left: 0;
+    min-width: 245px;
+    max-width: 290px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    border: 1px solid var(--color-borde);
+    border-top: 3px solid var(--color-acento);
+    border-radius: var(--radio-sm);
+    background: var(--color-superficie);
+    box-shadow: var(--sombra);
+    z-index: 550;
+}
+
+.capas-portal-menu strong {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-texto-titulo);
+}
+
+.capas-portal-lista {
+    display: grid;
+    gap: 6px;
+}
+
+.capas-portal-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--color-texto);
+    cursor: pointer;
+}
+
+.capas-portal-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.portal-mapa-zona.mapa-eligiendo-punto,
+.portal-mapa-zona.mapa-eligiendo-punto .leaflet-container {
+    cursor: crosshair !important;
+}
+
+.controles-zoom button.is-active {
+    background: var(--grad-primario);
+    color: #ffffff;
 }
 
 .mapa-controles-der {
@@ -399,6 +485,13 @@
     border-radius: 3px;
     border: 1.5px solid var(--mapa-edificio-borde);
     background: var(--mapa-edificio);
+    box-shadow: none;
+}
+
+.mapa-leyenda .leyenda-campus {
+    border-radius: 3px;
+    border: 1.5px dashed #991b1b;
+    background: rgba(20, 53, 96, 0.16);
     box-shadow: none;
 }
 

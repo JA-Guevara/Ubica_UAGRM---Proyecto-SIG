@@ -154,3 +154,48 @@ class PanelTests(TestCase):
             "M145-OTRO-OF",
         ):
             self.assertContains(response, codigo)
+
+    def test_administrador_publica_capa_hacia_portal_global(self):
+        from apps.capas.models import Capa
+
+        capa = Capa.objects.create(
+            codigo="PRUEBA-GLOBAL",
+            nombre="Rutas de emergencia",
+            tipo_geometria="LineString",
+            publicada=False,
+            visible=False,
+        )
+        r_anon_antes = self.client.get(reverse("api_sig_capas"))
+        self.assertFalse(any(c["codigo"] == "PRUEBA-GLOBAL" for c in r_anon_antes.json()["capas"]))
+
+        administrador = self._dato("administrador", "admin", "superusuario")
+        self._iniciar_como(administrador)
+        resp = self.client.post(reverse("panel_capa_publicacion", kwargs={"codigo": capa.codigo}))
+        self.assertEqual(resp.status_code, 302)
+        capa.refresh_from_db()
+        self.assertTrue(capa.publicada)
+
+        self.client.logout()
+        r_anon_despues = self.client.get(reverse("api_sig_capas"))
+        self.assertTrue(any(c["codigo"] == "PRUEBA-GLOBAL" for c in r_anon_despues.json()["capas"]))
+
+    def test_editor_no_puede_gestionar_capas_ni_sincronizar(self):
+        from apps.capas.models import Capa
+
+        capa = Capa.objects.create(codigo="CAPA-SOLO-ADMIN", nombre="Solo Admin", tipo_geometria="Point")
+        self._iniciar_como(self._dato("editor_vice"))
+
+        r_pub = self.client.post(reverse("panel_capa_publicacion", kwargs={"codigo": capa.codigo}))
+        self.assertEqual(r_pub.status_code, 403)
+
+        r_sync = self.client.post(reverse("panel_sincronizar_vicerrectorado"))
+        self.assertEqual(r_sync.status_code, 403)
+
+    def test_administrador_ve_modulos_sig_en_panel(self):
+        administrador = self._dato("administrador", "admin", "superusuario")
+        self._iniciar_como(administrador)
+
+        resp = self.client.get(reverse("panel"))
+        self.assertContains(resp, "Gestor de Capas")
+        self.assertContains(resp, "Cargar Mapas / Datos")
+        self.assertContains(resp, "Visualizar Mapa Global")

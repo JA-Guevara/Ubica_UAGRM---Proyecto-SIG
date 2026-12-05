@@ -1,8 +1,14 @@
 {% extends 'portal/base.html' %}
 {% load static %}
 
-{% block title %}Oficinas del Vicerrectorado | UbicaUAGRM{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'portal/css/panel.css' %}">{% endblock %}
+{% block title %}Centro SIG y Oficinas | UbicaUAGRM{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'portal/css/panel.css' %}">
+{% if es_administrador %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endif %}
+{% endblock %}
+
 {% block encabezado %}
 <header class="encabezado panel-encabezado">
     <a class="brand" href="{% url 'panel' %}">
@@ -12,9 +18,10 @@
     <nav class="nav panel-nav" aria-label="Navegación del panel">
         <a class="nav-link" href="{% url 'home' %}">Mapa público</a>
         <a class="nav-link" href="{% url 'visor' %}">Visor SIG</a>
+        <a class="nav-link" href="{% url 'visor_layout' %}">Plano Cartográfico</a>
         <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
         <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar tema">☼</button>
-        <span class="panel-usuario"><strong>{{ user.username }}</strong><small>{% if es_administrador %}Administrador{% else %}Editor{% endif %}</small></span>
+        <span class="panel-usuario"><strong>{{ user.username }}</strong><small>{% if es_administrador %}Administrador SIG{% else %}Editor{% endif %}</small></span>
         <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button class="btn btn--sm" type="submit">Cerrar sesión</button>
@@ -27,31 +34,64 @@
 <div class="panel-layout">
     <aside class="panel-menu">
         <nav aria-label="Secciones">
-            <strong>Panel: Oficinas</strong>
             {% if es_administrador %}
-                <span>Administración</span>
+                <strong>Centro SIG UAGRM</strong>
+                <span>Módulos de gestión</span>
+                <a href="?modulo=oficinas" data-modulo-link="oficinas" class="{% if modulo == 'oficinas' %}activo{% endif %}">Oficinas ({{ conteo_estados.todas }})</a>
+                <a href="?modulo=capas" data-modulo-link="capas" class="{% if modulo == 'capas' %}activo{% endif %}">Gestor de Capas ({{ resumen_sig.capas_total }})</a>
+                <a href="?modulo=cargar" data-modulo-link="cargar" class="{% if modulo == 'cargar' %}activo{% endif %}">Cargar Mapas / Datos</a>
+                <a href="?modulo=visualizar" data-modulo-link="visualizar" class="{% if modulo == 'visualizar' %}activo{% endif %}">Visualizar Mapa Global</a>
+                <a href="?modulo=infraestructura" data-modulo-link="infraestructura" class="{% if modulo == 'infraestructura' %}activo{% endif %}">Infraestructura y Usuarios</a>
+                <span>Administración avanzada</span>
                 <a href="{% url 'admin:geodatos_edificio_changelist' %}">Edificios ↗</a>
                 <a href="{% url 'admin:geodatos_unidad_changelist' %}">Unidades ↗</a>
                 <a href="{% url 'admin:auth_user_changelist' %}">Usuarios ↗</a>
+            {% else %}
+                <strong>Panel: Oficinas</strong>
             {% endif %}
             <span>Portal</span>
             <a href="{% url 'home' %}">Ver mapa público ↗</a>
             <a href="{% url 'visor' %}">Visor SIG ↗</a>
+            <a href="{% url 'visor_layout' %}">Plano Cartográfico ↗</a>
             <a href="{% url 'api_docs' %}">Documentación API ↗</a>
         </nav>
     </aside>
+
     <section class="panel-contenido">
         <div class="panel-titulo">
             <div>
                 <h1>Oficinas del Vicerrectorado</h1>
                 {% if es_administrador %}
-                    <p>Todos los grupos · como administrador ves y editas todas las oficinas</p>
+                    <p>Todos los grupos · Centro de Administración SIG UAGRM: carga mapas, gestiona capas y publica al Portal Global</p>
                 {% elif grupo %}
                     <p>Grupo {{ grupo.id }} · {{ grupo.tema }} · solo ves y editas las oficinas de tu grupo</p>
                 {% endif %}
             </div>
-            {% if es_administrador %}<a class="btn btn--primario" href="{% url 'admin:index' %}">Administración completa ↗</a>{% endif %}
+            {% if es_administrador %}
+                <div class="fila-inline">
+                    <a class="btn btn--sm" href="{% url 'admin:geodatos_ambiente_add' %}">+ Nueva oficina</a>
+                    <a class="btn btn--primario" href="{% url 'admin:index' %}">Administración completa ↗</a>
+                </div>
+            {% endif %}
         </div>
+
+        {% if es_administrador %}
+        <div class="panel-banner-admin">
+            <span><strong>Flujo SIG del Administrador:</strong> carga capas del Vicerrectorado o archivos externos → visualiza previo → pulsa <strong>Publicar</strong> para actualizar el Mapa Global (/).</span>
+            <div class="panel-banner-accesos">
+                <a class="btn btn--sm" href="?modulo=cargar" data-modulo-link="cargar">Cargar mapas</a>
+                <a class="btn btn--sm" href="?modulo=capas" data-modulo-link="capas">Gestionar capas</a>
+                <a class="btn btn--sm" href="?modulo=visualizar" data-modulo-link="visualizar">Previsualizar</a>
+                <a class="btn btn--primario btn--sm" href="{% url 'home' %}" target="_blank" rel="noopener">Abrir Mapa Global ↗</a>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if messages %}
+            {% for msg in messages %}
+                <div class="alerta alerta--exito" role="status" style="margin-top: 14px;">{{ msg }}</div>
+            {% endfor %}
+        {% endif %}
 
         {% if ambiente_ajeno %}
             <div class="alerta alerta--error" role="alert">Esta oficina pertenece a otro grupo; no puedes modificarla.</div>
@@ -64,54 +104,526 @@
                 <article><strong>{{ resumen.publicadas }}</strong><span>Publicadas</span><small>visibles en el mapa</small></article>
                 <article><strong>{{ resumen.borradores }}</strong><span>Borradores</span><small>no visibles</small></article>
                 <article><strong>{{ resumen.sin_verificar }}</strong><span>Sin verificar en campo</span><small>sin fecha de verificación</small></article>
-                <article><strong>{{ resumen.edificios }}</strong><span>Edificios</span><small>{{ resumen.sedes }} sedes</small></article>
+                <article><strong>{{ resumen.edificios }}</strong><span>Edificios</span><small>{{ resumen.sedes }} sedes{% if es_administrador %} · {{ resumen_sig.capas_total }} capas SIG{% endif %}</small></article>
             </div>
 
-            <div class="panel-toolbar">
-                <div class="panel-filtros" aria-label="Filtros de oficinas">
-                    <a href="?estado=todas{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="{% if estado == 'todas' %}activo{% endif %}">Todas · {{ conteo_estados.todas }}</a>
-                    <a href="?estado=publicadas{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="{% if estado == 'publicadas' %}activo{% endif %}">Publicadas · {{ conteo_estados.publicadas }}</a>
-                    <a href="?estado=borradores{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="{% if estado == 'borradores' %}activo{% endif %}">Borradores · {{ conteo_estados.borradores }}</a>
-                </div>
-                <form method="get" class="panel-busqueda">
-                    <input type="hidden" name="estado" value="{{ estado }}">
-                    <input type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre…" aria-label="Buscar por nombre">
-                </form>
-            </div>
-
-            {% if ambientes %}
-                <div class="panel-tabla" role="table">
-                    <div class="panel-tabla-cabecera" role="row">
-                        <span>Oficina</span><span>Edificio · piso</span><span>Verificación</span><span>Estado</span><span>Acciones</span>
+            {# ==================== MÓDULO: OFICINAS ==================== #}
+            <div data-modulo-panel="oficinas" {% if es_administrador and modulo != 'oficinas' %}hidden{% endif %}>
+                <div class="panel-toolbar">
+                    <div class="panel-filtros" aria-label="Filtros de oficinas">
+                        <a href="?modulo=oficinas&amp;estado=todas{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="{% if estado == 'todas' %}activo{% endif %}">Todas · {{ conteo_estados.todas }}</a>
+                        <a href="?modulo=oficinas&amp;estado=publicadas{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="{% if estado == 'publicadas' %}activo{% endif %}">Publicadas · {{ conteo_estados.publicadas }}</a>
+                        <a href="?modulo=oficinas&amp;estado=borradores{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="{% if estado == 'borradores' %}activo{% endif %}">Borradores · {{ conteo_estados.borradores }}</a>
                     </div>
-                    {% for ambiente in ambientes %}
-                        <article class="panel-fila" role="row">
-                            <div class="panel-oficina">
-                                <strong>{{ ambiente.nombre }}</strong>
-                                <code>{{ ambiente.codigo }}{% if es_administrador %} · {{ ambiente.grupo.codigo }}{% endif %}</code>
-                            </div>
-                            <div>{% if ambiente.edificio %}{{ ambiente.edificio.nombre }} · {{ ambiente.piso_texto }}{% else %}Sin edificio · {{ ambiente.piso_texto }}{% endif %}</div>
-                            <div>{% if ambiente.verificado_en %}{{ ambiente.verificado_en|date:"d/m/Y" }}{% else %}<span class="texto-suave">Sin verificar</span>{% endif %}</div>
-                            <div>{% if ambiente.publicado %}<span class="pill pill--publicado">Publicada</span>{% else %}<span class="pill pill--borrador">Borrador</span>{% endif %}</div>
-                            <div class="panel-acciones">
-                                <a href="{% url 'panel_editar' ambiente.codigo %}">Editar</a>
-                                <form method="post" action="{% url 'panel_publicacion' ambiente.codigo %}">
-                                    {% csrf_token %}
-                                    <button type="submit">{% if ambiente.publicado %}Retirar{% else %}Publicar{% endif %}</button>
-                                </form>
-                                <a href="{% url 'ambiente_qr' ambiente.codigo %}" target="_blank" rel="noopener">QR</a>
-                            </div>
-                        </article>
-                    {% endfor %}
+                    <form method="get" class="panel-busqueda">
+                        <input type="hidden" name="modulo" value="oficinas">
+                        <input type="hidden" name="estado" value="{{ estado }}">
+                        <input type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre…" aria-label="Buscar por nombre">
+                    </form>
                 </div>
-            {% elif conteo_estados.todas == 0 %}
-                <div class="panel-vacio">Tu grupo todavía no tiene oficinas. Cárgalas con el importador o desde la administración completa.</div>
-            {% else %}
-                <div class="panel-vacio">Ninguna oficina coincide con el filtro.</div>
+
+                {% if ambientes %}
+                    <div class="panel-tabla" role="table">
+                        <div class="panel-tabla-cabecera" role="row">
+                            <span>Oficina</span><span>Edificio · piso</span><span>Verificación</span><span>Estado</span><span>Acciones</span>
+                        </div>
+                        {% for ambiente in ambientes %}
+                            <article class="panel-fila" role="row">
+                                <div class="panel-oficina">
+                                    <strong>{{ ambiente.nombre }}</strong>
+                                    <code>{{ ambiente.codigo }}{% if es_administrador %} · {{ ambiente.grupo.codigo }}{% endif %}</code>
+                                </div>
+                                <div>{% if ambiente.edificio %}{{ ambiente.edificio.nombre }} · {{ ambiente.piso_texto }}{% else %}Sin edificio · {{ ambiente.piso_texto }}{% endif %}</div>
+                                <div>{% if ambiente.verificado_en %}{{ ambiente.verificado_en|date:"d/m/Y" }}{% else %}<span class="texto-suave">Sin verificar</span>{% endif %}</div>
+                                <div>{% if ambiente.publicado %}<span class="pill pill--publicado">Publicada</span>{% else %}<span class="pill pill--borrador">Borrador</span>{% endif %}</div>
+                                <div class="panel-acciones">
+                                    <a href="{% url 'panel_editar' ambiente.codigo %}">Editar</a>
+                                    <form method="post" action="{% url 'panel_publicacion' ambiente.codigo %}">
+                                        {% csrf_token %}
+                                        <button type="submit">{% if ambiente.publicado %}Retirar{% else %}Publicar{% endif %}</button>
+                                    </form>
+                                    <a href="{% url 'ambiente_qr' ambiente.codigo %}" target="_blank" rel="noopener">QR</a>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% elif conteo_estados.todas == 0 %}
+                    <div class="panel-vacio">Tu grupo todavía no tiene oficinas. Cárgalas con el importador o desde la administración completa.</div>
+                {% else %}
+                    <div class="panel-vacio">Ninguna oficina coincide con el filtro.</div>
+                {% endif %}
+            </div>
+
+            {% if es_administrador %}
+            {# ==================== MÓDULO: GESTOR DE CAPAS SIG ==================== #}
+            <div data-modulo-panel="capas" {% if modulo != 'capas' %}hidden{% endif %}>
+                <div class="panel-modulo-head">
+                    <h2>Gestor de Capas Vectoriales SIG ({{ capas_sig|length }})</h2>
+                    <div class="fila-inline">
+                        <a class="btn btn--sm" href="?modulo=cargar" data-modulo-link="cargar">+ Importar archivo SIG</a>
+                        <a class="btn btn--primario btn--sm" href="{% url 'visor' %}">Abrir en Visor SIG ↗</a>
+                    </div>
+                </div>
+
+                <div class="panel-tabla-sig-wrap" style="margin-bottom: 18px;">
+                    <table class="panel-tabla-sig">
+                        <thead>
+                            <tr>
+                                <th>Capa</th>
+                                <th>Tipo geom.</th>
+                                <th>Entidades</th>
+                                <th>Portal Global (/)</th>
+                                <th>Exportar</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for capa in capas_sig %}
+                            <tr>
+                                <td>
+                                    <span class="panel-swatch" style="background: {{ capa.simbologia.color|default:'#143560' }};"></span>
+                                    <strong>{{ capa.nombre }}</strong><br>
+                                    <code>{{ capa.codigo }}</code> {% if capa.es_sistema %}<span class="pill">Núcleo UAGRM</span>{% else %}<span class="pill">Dinámica</span>{% endif %}
+                                </td>
+                                <td>{{ capa.tipo_geometria }}</td>
+                                <td><strong>{{ capa.total }}</strong></td>
+                                <td>
+                                    {% if capa.es_sistema %}
+                                        <span class="pill pill--publicado">Activa en Portal Global</span>
+                                    {% elif capa.publicada %}
+                                        <span class="pill pill--publicado">Publicada en Portal</span>
+                                    {% else %}
+                                        <span class="pill pill--borrador">Borrador (oculta en /)</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="panel-acciones">
+                                        <a href="{% url 'api_sig_capa_exportar' capa.key 'geojson' %}">GeoJSON</a>
+                                        <a href="{% url 'api_sig_capa_exportar' capa.key 'csv' %}">CSV</a>
+                                        <a href="{% url 'api_sig_capa_exportar' capa.key 'shp' %}">SHP</a>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="panel-acciones">
+                                        <a href="{% url 'visor' %}">Visualizar</a>
+                                        {% if not capa.es_sistema %}
+                                            <form method="post" action="{% url 'panel_capa_publicacion' capa.codigo %}">
+                                                {% csrf_token %}
+                                                <button type="submit">{% if capa.publicada %}Retirar de /{% else %}Publicar en /{% endif %}</button>
+                                            </form>
+                                            <form method="post" action="{% url 'panel_capa_eliminar' capa.codigo %}" onsubmit="return confirm('¿Eliminar la capa «{{ capa.nombre }}»?');">
+                                                {% csrf_token %}
+                                                <button type="submit" style="color: var(--color-error);">Eliminar</button>
+                                            </form>
+                                        {% else %}
+                                            <a href="?modulo=infraestructura" data-modulo-link="infraestructura">Gestionar registros</a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="panel-tarjeta">
+                    <h3>Crear nueva capa vectorial vacía o desde plantilla (RF-01 / RF-33)</h3>
+                    <p style="margin: 0; color: var(--color-texto-suave); font-size: 13px;">Crea una nueva capa en PostGIS (WGS84 EPSG:4326) lista para editar en el Visor SIG y publicar en el Portal Global.</p>
+                    <form id="form-admin-crear-capa" class="panel-form-grid">
+                        <label>Plantilla institucional
+                            <select name="plantilla" id="admin-capa-plantilla">
+                                <option value="">— Capa personalizada vacía —</option>
+                                {% for clave, pl in plantillas_sig.items %}
+                                    <option value="{{ clave }}">{{ pl.nombre }} ({{ pl.tipo_geometria }})</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <label>Nombre de la capa
+                            <input type="text" name="nombre" id="admin-capa-nombre" placeholder="Ej. Cámaras de seguridad campus" required>
+                        </label>
+                        <label>Geometría
+                            <select name="tipo_geometria" id="admin-capa-geom">
+                                <option value="Point">Punto (Point)</option>
+                                <option value="LineString">Línea (LineString)</option>
+                                <option value="Polygon">Polígono (Polygon)</option>
+                            </select>
+                        </label>
+                        <label>Color de simbología
+                            <input type="color" name="color" id="admin-capa-color" value="#8f1629" style="height: 38px; width: 100%; padding: 2px;">
+                        </label>
+                        <label class="panel-form-check">
+                            <input type="checkbox" id="admin-capa-publicada" checked>
+                            Publicar inmediatamente en el Portal Global (/)
+                        </label>
+                        <div>
+                            <button type="submit" class="btn btn--primario">Crear capa en PostGIS</button>
+                            <span id="admin-crear-msg" style="margin-left: 10px; font-size: 13px;"></span>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {# ==================== MÓDULO: CARGAR MAPAS Y VICERRECTORADO ==================== #}
+            <div data-modulo-panel="cargar" {% if modulo != 'cargar' %}hidden{% endif %}>
+                <div class="panel-modulo-head">
+                    <h2>Cargar Mapas, Capas de Vicerrectorado e Importación Vectorial</h2>
+                    <a class="btn btn--sm" href="{% url 'visor_layout' %}">Ir al Plano Cartográfico ↗</a>
+                </div>
+
+                <div class="panel-modulos-grid">
+                    <article class="panel-tarjeta">
+                        <h3>Importar archivo SIG externo (GPKG, GeoJSON, SHP .zip, KML, CSV)</h3>
+                        <p style="margin: 0; color: var(--color-texto-suave); font-size: 13px;">
+                            Las capas importadas se reproyectan automáticamente a WGS84 (EPSG:4326) y quedan almacenadas en PostGIS listas para visualizarse o publicarse.
+                        </p>
+                        <form id="form-admin-importar" class="panel-form-grid" enctype="multipart/form-data">
+                            <label style="grid-column: 1 / -1;">Archivo vectorial (.geojson, .gpkg, .zip, .kml, .kmz, .csv)
+                                <input type="file" name="archivo" id="imp-archivo" accept=".geojson,.json,.gpkg,.zip,.kml,.kmz,.csv" required>
+                            </label>
+                            <label>Nombre visible de la capa
+                                <input type="text" name="nombre" id="imp-nombre" placeholder="Opcional (ej. Rutas internas UAGRM)">
+                            </label>
+                            <label>Grupo responsable
+                                <select name="grupo_id" id="imp-grupo">
+                                    <option value="">— Global / Institucional —</option>
+                                    {% for g in grupos_lista %}
+                                        <option value="{{ g.id }}">Grupo {{ g.id }} · {{ g.codigo }}</option>
+                                    {% endfor %}
+                                </select>
+                            </label>
+                            <label class="panel-form-check">
+                                <input type="checkbox" name="publicar" id="imp-publicar" value="1" checked>
+                                Publicar en el Portal Global (/) al completar la carga
+                            </label>
+                            <div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+                                <button type="submit" class="btn btn--primario" id="btn-imp-enviar">Cargar y guardar capa</button>
+                                <span id="imp-estado" style="font-size: 13px;"></span>
+                            </div>
+                        </form>
+                    </article>
+
+                    <article class="panel-tarjeta">
+                        <h3>Capas oficiales del Vicerrectorado UAGRM</h3>
+                        <p style="margin: 0 0 12px; color: var(--color-texto-suave); font-size: 13px;">
+                            Sincroniza las fuentes base del Vicerrectorado (oficinas, edificios, puntos de interés, canchas/parqueos, senderos y perímetro del Campus UAGRM de 45.52 ha) con la base PostGIS y actualiza el Portal Global.
+                        </p>
+                        <ul style="margin: 0 0 14px; padding-left: 18px; font-size: 13px; color: var(--color-texto);">
+                            <li><strong>Oficinas / Ambientes:</strong> {{ conteo_estados.todas }} ({{ conteo_estados.publicadas }} publicadas)</li>
+                            <li><strong>Edificios universitarios:</strong> {{ edificios_lista|length }} edificios cargados</li>
+                            <li><strong>Puntos de interés:</strong> {{ puntos_lista|length }} registros</li>
+                            <li><strong>Áreas y parqueos:</strong> {{ areas_lista|length }} polígonos</li>
+                            <li><strong>Senderos y vías:</strong> {{ vias_lista|length }} trazos</li>
+                        </ul>
+                        <form method="post" action="{% url 'panel_sincronizar_vicerrectorado' %}" style="display: flex; flex-wrap: wrap; gap: 10px;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--primario">Sincronizar capas del Vicerrectorado</button>
+                            <a class="btn btn--sm" href="?modulo=visualizar" data-modulo-link="visualizar">Previsualizar mapa</a>
+                        </form>
+                    </article>
+                </div>
+            </div>
+
+            {# ==================== MÓDULO: VISUALIZADOR PREVIO Y PORTAL GLOBAL ==================== #}
+            <div data-modulo-panel="visualizar" {% if modulo != 'visualizar' %}hidden{% endif %}>
+                <div class="panel-modulo-head">
+                    <h2>Visualizador Previo · Sincronización con Portal Global (/)</h2>
+                    <div class="fila-inline">
+                        <a class="btn btn--sm" href="{% url 'visor_layout' %}">Exportar plano cartográfico ↗</a>
+                        <a class="btn btn--primario btn--sm" href="{% url 'home' %}" target="_blank" rel="noopener">Abrir Mapa Global Público (/) ↗</a>
+                    </div>
+                </div>
+                <div class="panel-tarjeta">
+                    <div class="panel-preview-grid">
+                        <div>
+                            <h3 style="margin-bottom: 10px;">Capas cargadas en el sistema</h3>
+                            <p style="font-size: 12.5px; color: var(--color-texto-suave); margin-top: 0;">Marca o desmarca capas para previsualizar en tiempo real. Solo las marcadas como <strong>Publicada</strong> aparecen al público en <code>/</code>.</p>
+                            <div id="admin-preview-lista" class="panel-preview-lista"></div>
+                        </div>
+                        <div id="admin-preview-map" class="panel-preview-mapa"></div>
+                    </div>
+                </div>
+            </div>
+
+            {# ==================== MÓDULO: INFRAESTRUCTURA Y USUARIOS ==================== #}
+            <div data-modulo-panel="infraestructura" {% if modulo != 'infraestructura' %}hidden{% endif %}>
+                <div class="panel-modulo-head">
+                    <h2>Infraestructura Complementaria del Campus y Control de Usuarios</h2>
+                    <a class="btn btn--sm" href="{% url 'admin:index' %}">Abrir tablas completas en Django Admin ↗</a>
+                </div>
+
+                <div class="panel-modulos-grid">
+                    <article class="panel-tarjeta">
+                        <h3>Puntos de interés ({{ puntos_lista|length }})</h3>
+                        <div class="panel-tabla-sig-wrap" style="max-height: 290px; overflow-y: auto;">
+                            <table class="panel-tabla-sig">
+                                <thead><tr><th>Nombre / Código</th><th>Estado</th><th>Acción</th></tr></thead>
+                                <tbody>
+                                    {% for p in puntos_lista %}
+                                    <tr>
+                                        <td><strong>{{ p.nombre|default:p.codigo }}</strong><br><code>{{ p.tipo_punto.nombre }}</code></td>
+                                        <td>{% if p.publicado %}<span class="pill pill--publicado">Publicado</span>{% else %}<span class="pill pill--borrador">Oculto</span>{% endif %}</td>
+                                        <td>
+                                            <form method="post" action="{% url 'panel_entidad_publicacion' 'punto' p.pk %}">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn--sm">{% if p.publicado %}Ocultar{% else %}Publicar{% endif %}</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr><td colspan="3">Sin puntos cargados.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </article>
+
+                    <article class="panel-tarjeta">
+                        <h3>Áreas, canchas y parqueos ({{ areas_lista|length }}) &amp; Vías ({{ vias_lista|length }})</h3>
+                        <div class="panel-tabla-sig-wrap" style="max-height: 290px; overflow-y: auto;">
+                            <table class="panel-tabla-sig">
+                                <thead><tr><th>Elemento</th><th>Estado</th><th>Acción</th></tr></thead>
+                                <tbody>
+                                    {% for a in areas_lista %}
+                                    <tr>
+                                        <td><strong>{{ a.nombre|default:a.codigo }}</strong><br><code>Área · {{ a.area_m2|default:0 }} m²</code></td>
+                                        <td>{% if a.publicado %}<span class="pill pill--publicado">Publicada</span>{% else %}<span class="pill pill--borrador">Oculta</span>{% endif %}</td>
+                                        <td>
+                                            <form method="post" action="{% url 'panel_entidad_publicacion' 'area' a.pk %}">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn--sm">{% if a.publicado %}Ocultar{% else %}Publicar{% endif %}</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                    {% for v in vias_lista %}
+                                    <tr>
+                                        <td><strong>{{ v.nombre|default:v.codigo }}</strong><br><code>Vía · {{ v.longitud_m|default:0 }} m</code></td>
+                                        <td>{% if v.publicado %}<span class="pill pill--publicado">Publicada</span>{% else %}<span class="pill pill--borrador">Oculta</span>{% endif %}</td>
+                                        <td>
+                                            <form method="post" action="{% url 'panel_entidad_publicacion' 'via' v.pk %}">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn--sm">{% if v.publicado %}Ocultar{% else %}Publicar{% endif %}</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </article>
+                </div>
+
+                <article class="panel-tarjeta">
+                    <h3>Usuarios, Editores y Grupos de Trabajo</h3>
+                    <div class="panel-tabla-sig-wrap">
+                        <table class="panel-tabla-sig">
+                            <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Grupo asignado</th><th>Gestionar</th></tr></thead>
+                            <tbody>
+                                {% for u in usuarios_lista %}
+                                <tr>
+                                    <td><strong>{{ u.username }}</strong></td>
+                                    <td>{{ u.email|default:"—" }}</td>
+                                    <td>{% if u.is_superuser %}<span class="pill pill--publicado">Administrador SIG</span>{% elif u.is_staff %}<span class="pill">Editor</span>{% else %}<span class="pill pill--borrador">Visitante</span>{% endif %}</td>
+                                    <td>{% if u.is_superuser %}Todos los grupos{% elif u.perfilusuario %}{{ u.perfilusuario.grupo }}{% else %}Sin grupo{% endif %}</td>
+                                    <td><a href="{% url 'admin:auth_user_change' u.pk %}">Editar en Admin ↗</a></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </div>
             {% endif %}
         {% endif %}
     </section>
 </div>
+
+{% if es_administrador %}
+{{ capas_sig|json_script:"panel-capas-data" }}
+{{ campus_uagrm_geojson|json_script:"panel-campus-data" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+    function getCookie(name) {
+        var m = document.cookie.match(new RegExp("(^|; )" + name + "=([^;]+)"));
+        return m ? decodeURIComponent(m[2]) : "";
+    }
+    var csrfToken = getCookie("csrftoken") || (document.querySelector("input[name='csrfmiddlewaretoken']") || {}).value || "";
+
+    // Navegación instantánea entre módulos
+    var adminMapa = null;
+    var adminMapaIniciado = false;
+    function activarModulo(nombre) {
+        document.querySelectorAll("[data-modulo-panel]").forEach(function (el) {
+            el.hidden = el.dataset.moduloPanel !== nombre;
+        });
+        document.querySelectorAll("[data-modulo-link]").forEach(function (a) {
+            a.classList.toggle("activo", a.dataset.moduloLink === nombre);
+        });
+        if (nombre === "visualizar") {
+            if (!adminMapaIniciado) iniciarPrevisualizador();
+            else if (adminMapa) setTimeout(function () { adminMapa.invalidateSize(); }, 80);
+        }
+    }
+    document.querySelectorAll("[data-modulo-link]").forEach(function (a) {
+        a.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            var m = a.dataset.moduloLink;
+            activarModulo(m);
+            try { history.replaceState(null, "", "?modulo=" + encodeURIComponent(m)); } catch (e) {}
+        });
+    });
+
+    // Crear capa SIG
+    var formCrear = document.getElementById("form-admin-crear-capa");
+    if (formCrear) {
+        formCrear.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            var msg = document.getElementById("admin-crear-msg");
+            msg.textContent = "Creando capa...";
+            var payload = {
+                plantilla: document.getElementById("admin-capa-plantilla").value || null,
+                nombre: document.getElementById("admin-capa-nombre").value.trim(),
+                tipo_geometria: document.getElementById("admin-capa-geom").value,
+                simbologia: { modo: "unico", color: document.getElementById("admin-capa-color").value },
+                publicada: document.getElementById("admin-capa-publicada").checked
+            };
+            fetch("/api/sig/capas/crear/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify(payload)
+            })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+                if (!res.ok) throw new Error(res.d.error || "Error creando capa");
+                window.location.href = "?modulo=capas";
+            })
+            .catch(function (err) {
+                msg.style.color = "#b91c1c";
+                msg.textContent = err.message;
+            });
+        });
+    }
+
+    // Importar archivo SIG
+    var formImp = document.getElementById("form-admin-importar");
+    if (formImp) {
+        formImp.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            var est = document.getElementById("imp-estado");
+            var btn = document.getElementById("btn-imp-enviar");
+            btn.disabled = true;
+            est.textContent = "Procesando y validando geometrías WGS84...";
+            var fd = new FormData();
+            var fileIn = document.getElementById("imp-archivo");
+            if (!fileIn.files.length) return;
+            fd.append("archivo", fileIn.files[0]);
+            var nom = document.getElementById("imp-nombre").value.trim();
+            if (nom) fd.append("nombre", nom);
+            var grp = document.getElementById("imp-grupo").value;
+            if (grp) fd.append("grupo_id", grp);
+            fd.append("publicar", document.getElementById("imp-publicar").checked ? "1" : "0");
+
+            fetch("/api/sig/capas/importar/", {
+                method: "POST",
+                headers: { "X-CSRFToken": csrfToken },
+                body: fd
+            })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+                btn.disabled = false;
+                if (!res.ok) throw new Error(res.d.error || "No se pudo importar");
+                est.style.color = "#15803d";
+                est.textContent = "Capa «" + res.d.capa.nombre + "» importada (" + res.d.importadas + " elementos). Recargando...";
+                setTimeout(function () { window.location.href = "?modulo=capas"; }, 900);
+            })
+            .catch(function (err) {
+                btn.disabled = false;
+                est.style.color = "#b91c1c";
+                est.textContent = err.message;
+            });
+        });
+    }
+
+    // Visualizador previo integrado
+    function iniciarPrevisualizador() {
+        var el = document.getElementById("admin-preview-map");
+        if (!el || !window.L || adminMapaIniciado) return;
+        adminMapaIniciado = true;
+
+        var mapasBase = JSON.parse((document.getElementById("mapas-base") || {}).textContent || "{}");
+        var cfg = mapasBase.calles || {};
+        adminMapa = window.L.map(el).setView([-17.7763, -63.1945], 16);
+        if (cfg.url) {
+            window.L.tileLayer(cfg.url, { maxZoom: Number(cfg.zoom_max) || 19, attribution: cfg.atribucion || "" }).addTo(adminMapa);
+        }
+        var campusData = JSON.parse((document.getElementById("panel-campus-data") || {}).textContent || '{"type":"FeatureCollection","features":[]}');
+        var campusLyr = window.L.geoJSON(campusData, {
+            style: { color: "#991b1b", weight: 2.5, dashArray: "8 5", fillColor: "#143560", fillOpacity: 0.1 }
+        }).addTo(adminMapa);
+        if (campusLyr.getBounds().isValid()) adminMapa.fitBounds(campusLyr.getBounds(), { padding: [20, 20] });
+
+        var capas = JSON.parse((document.getElementById("panel-capas-data") || {}).textContent || "[]");
+        var listaEl = document.getElementById("admin-preview-lista");
+        var capasCache = {};
+
+        capas.forEach(function (c) {
+            var color = (c.simbologia && c.simbologia.color) || "#143560";
+            var item = document.createElement("label");
+            item.className = "panel-preview-item";
+            var izq = document.createElement("span");
+            var chk = document.createElement("input");
+            chk.type = "checkbox";
+            chk.checked = Boolean(c.es_sistema || c.publicada);
+            izq.appendChild(chk);
+            izq.appendChild(document.createTextNode(" " + c.nombre + " (" + (c.total || 0) + ")"));
+            var est = document.createElement("span");
+            est.className = (c.es_sistema || c.publicada) ? "pill pill--publicado" : "pill pill--borrador";
+            est.textContent = c.es_sistema ? "Núcleo" : (c.publicada ? "Publicada" : "Borrador");
+            item.append(izq, est);
+            listaEl.appendChild(item);
+
+            function alternarCapa(on) {
+                if (on) {
+                    if (capasCache[c.key]) {
+                        capasCache[c.key].addTo(adminMapa);
+                    } else {
+                        fetch("/api/sig/capas/" + encodeURIComponent(c.key) + "/geojson/")
+                            .then(function (r) { return r.json(); })
+                            .then(function (fc) {
+                                var lyr = window.L.geoJSON(fc, {
+                                    pointToLayer: function (f, ll) {
+                                        return window.L.circleMarker(ll, {
+                                            radius: 5.5,
+                                            fillColor: (f.properties && f.properties.color) || color,
+                                            color: "#fff",
+                                            weight: 1.5,
+                                            fillOpacity: 0.92
+                                        });
+                                    },
+                                    style: function () {
+                                        return { color: color, fillColor: color, weight: 2, fillOpacity: 0.28 };
+                                    }
+                                }).addTo(adminMapa);
+                                capasCache[c.key] = lyr;
+                            });
+                    }
+                } else if (capasCache[c.key]) {
+                    adminMapa.removeLayer(capasCache[c.key]);
+                }
+            }
+            chk.addEventListener("change", function () { alternarCapa(chk.checked); });
+            if (chk.checked) alternarCapa(true);
+        });
+    }
+
+    if ("{{ modulo }}" === "visualizar") {
+        iniciarPrevisualizador();
+    }
+}());
+</script>
+{% endif %}
+
 <script>
     document.querySelectorAll('.panel-acciones form').forEach(function (formulario) {
         formulario.addEventListener('submit', function () {

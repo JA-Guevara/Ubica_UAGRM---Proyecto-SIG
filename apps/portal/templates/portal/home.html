@@ -20,7 +20,7 @@
     </a>
     <nav class="nav portal-nav" aria-label="Navegación principal">
         <a class="nav-link nav-activo" href="{% url 'home' %}">Mapa</a>
-        <a class="nav-link" href="#office-list">Oficinas</a>
+        <a class="nav-link" href="#office-list" id="nav-oficinas">Oficinas</a>
         <a class="nav-link" href="{% url 'visor' %}">Visor SIG</a>
         <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
         <button class="btn btn--icono" type="button" data-accion="tema"
@@ -100,20 +100,29 @@
              data-url-ambientes="{{ url_api_ambientes }}"
              data-url-edificios="{{ url_api_edificios }}"
              data-url-buscar="{{ url_api_buscar }}"
+             data-url-campus="{% url 'api_sig_campus' %}"
+             data-url-capas-sig="{% url 'api_sig_capas' %}"
              data-seleccion="{{ seleccion }}">
         <div class="mapa-controles-izq">
             <div class="selector-mapa" aria-label="Tipo de mapa">
                 <button type="button" data-base="map" class="is-active">Mapa</button>
                 <button type="button" data-base="satellite">Satélite</button>
             </div>
+            <div class="capas-portal-wrap">
+                <button type="button" id="btn-capas-portal" class="capas-portal-btn" aria-expanded="false" aria-controls="capas-portal-menu" title="Mostrar u ocultar capas SIG publicadas por Administración">Capas ▾</button>
+                <div id="capas-portal-menu" class="capas-portal-menu" hidden>
+                    <strong>Capas del mapa global</strong>
+                    <div id="capas-portal-lista" class="capas-portal-lista"></div>
+                </div>
+            </div>
         </div>
         <div class="mapa-controles-der">
             <div class="controles-zoom">
-                <button type="button" id="zoom-in" aria-label="Acercar">+</button>
-                <button type="button" id="zoom-out" aria-label="Alejar">−</button>
+                <button type="button" id="zoom-in" aria-label="Acercar" title="Acercar mapa">+</button>
+                <button type="button" id="zoom-out" aria-label="Alejar" title="Alejar mapa">−</button>
             </div>
             <div class="controles-zoom">
-                <button type="button" id="locate-map" aria-label="Cerca de mí">◎</button>
+                <button type="button" id="locate-map" aria-label="Cerca de mí" title="Ubicación GPS o elegir punto en el mapa">◎</button>
             </div>
         </div>
         <aside class="mapa-leyenda">
@@ -122,6 +131,7 @@
                 <span><i style="--leyenda-color: {{ categoria.color }}"></i>{{ categoria.nombre }}</span>
             {% endfor %}
             <span><i class="leyenda-edificio"></i>Edificio del Vicerrectorado</span>
+            <span><i class="leyenda-campus"></i>Perímetro Campus UAGRM</span>
             <span><i class="leyenda-ubicacion"></i>Tu ubicación</span>
         </aside>
         <p class="fuera-vista" id="outside-view" hidden></p>

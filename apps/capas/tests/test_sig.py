@@ -314,3 +314,13 @@ class MotorSigTests(TestCase):
         self.assertContains(r_layout, 'layout-campus-data')
         self.assertContains(r_layout, 'Universidad UAGRM')
         self.assertContains(r_layout, 'Oficinas destacadas')
+        self.assertContains(r_layout, 'btn-exportar-png')
+        self.assertContains(r_layout, 'chk-grilla')
+
+        r_campus = self.client.get(reverse('api_sig_campus'))
+        self.assertEqual(r_campus.status_code, 200)
+        fc = r_campus.json()
+        self.assertEqual(fc['type'], 'FeatureCollection')
+        campus_feats = [f for f in fc['features'] if f.get('properties', {}).get('codigo') == 'CAMPUS']
+        self.assertEqual(len(campus_feats), 1)
+        self.assertGreater(campus_feats[0]['properties'].get('area_ha', 0), 40.0)

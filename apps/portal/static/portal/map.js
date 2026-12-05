@@ -11,10 +11,13 @@
 
     let mapa = null;
     let capaMapa = null;
+    let capaCampus = null;
     let capaEdificios = null;
     let capaMarcadores = null;
     let capaSeleccion = null;
+    const capasExtraLeaflet = new Map();
     let ubicacionUsuario = null;
+    let modoElegirUbicacion = false;
     let ambientes = [];
     let marcadores = new Map();
     let seleccion = null;
@@ -109,60 +112,120 @@
         return mapa.distance(origen, destino);
     }
 
-    function obtenerUbicacion() {
-        if (!navigator.geolocation) {
-            if (estadoMapa) {
-                estadoMapa.hidden = false;
-                estadoMapa.textContent = "No pudimos obtener tu ubicación. Revisa el permiso del navegador.";
-            }
-            return;
-        }
-        navigator.geolocation.getCurrentPosition(function (position) {
-            const punto = [position.coords.latitude, position.coords.longitude];
-            if (ubicacionUsuario) mapa.removeLayer(ubicacionUsuario);
-            ubicacionUsuario = window.L.circleMarker(punto, {
-                radius: 8,
-                color: "var(--color-fondo)",
-                weight: 3,
-                fillColor: "var(--color-foco)",
-                fillOpacity: 1,
-            }).addTo(mapa);
-            mapa.setView(punto, 17);
+    const locateBtn = document.getElementById("locate-map");
 
-            const visibles = ambientesVisibles().filter(function (ambiente) {
-                return ambiente.geometry && ambiente.geometry.coordinates;
-            });
-            let cercano = null;
-            visibles.forEach(function (ambiente) {
-                const coordenadas = ambiente.geometry.coordinates;
-                const destino = [coordenadas[1], coordenadas[0]];
-                const distancia = distanciaLineaRecta(punto, destino);
-                if (!cercano || distancia < cercano.distancia) {
-                    cercano = { ambiente: ambiente, distancia: distancia };
-                }
-            });
-            if (cercano) {
-                const metros = cercano.distancia < 1000
-                    ? Math.round(cercano.distancia) + " m"
-                    : (cercano.distancia / 1000).toFixed(1) + " km";
-                seleccionarAmbiente(cercano.ambiente, false);
-                if (estadoMapa) {
-                    estadoMapa.hidden = false;
-                    estadoMapa.textContent =
-                        "La oficina más cercana es «" +
-                        cercano.ambiente.properties.nombre +
-                        "», a " + metros + " en línea recta.";
-                }
-            }
-        }, function () {
-            if (estadoMapa) {
-                estadoMapa.hidden = false;
-                estadoMapa.textContent = "No pudimos obtener tu ubicación. Revisa el permiso del navegador.";
-            }
-        }, { enableHighAccuracy: true, timeout: 10000 });
+    function desactivarModoPunto() {
+        modoElegirUbicacion = false;
+        contenedor.classList.remove("mapa-eligiendo-punto");
+        if (locateBtn) locateBtn.classList.remove("is-active");
     }
 
-    const locateBtn = document.getElementById("locate-map");
+    function mostrarMensajeEstado(texto, botones) {
+        if (!estadoMapa) return;
+        estadoMapa.hidden = false;
+        estadoMapa.replaceChildren(document.createTextNode(texto));
+        (botones || []).forEach(function (item) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = item.label;
+            btn.style.marginLeft = "8px";
+            btn.addEventListener("click", item.onClick);
+            estadoMapa.appendChild(btn);
+        });
+    }
+
+    function fijarUbicacionUsuario(lat, lon, tituloOrigen) {
+        desactivarModoPunto();
+        const punto = [lat, lon];
+        if (ubicacionUsuario) mapa.removeLayer(ubicacionUsuario);
+        ubicacionUsuario = window.L.circleMarker(punto, {
+            radius: 8,
+            color: "var(--color-fondo)",
+            weight: 3,
+            fillColor: "var(--color-foco)",
+            fillOpacity: 1,
+        }).addTo(mapa);
+        ubicacionUsuario.bindTooltip(tituloOrigen || "Tu ubicación", { direction: "top" });
+        mapa.setView(punto, Math.max(mapa.getZoom(), 17));
+
+        const visibles = ambientesVisibles().filter(function (ambiente) {
+            return ambiente.geometry && ambiente.geometry.coordinates;
+        });
+        let cercano = null;
+        visibles.forEach(function (ambiente) {
+            const coordenadas = ambiente.geometry.coordinates;
+            const destino = [coordenadas[1], coordenadas[0]];
+            const distancia = distanciaLineaRecta(punto, destino);
+            if (!cercano || distancia < cercano.distancia) {
+                cercano = { ambiente: ambiente, distancia: distancia };
+            }
+        });
+        if (cercano) {
+            const metros = cercano.distancia < 1000
+                ? Math.round(cercano.distancia) + " m"
+                : (cercano.distancia / 1000).toFixed(1) + " km";
+            seleccionarAmbiente(cercano.ambiente, false);
+            mostrarMensajeEstado(
+                (tituloOrigen || "Tu ubicación") +
+                    " · Oficina más cercana: «" +
+                    cercano.ambiente.properties.nombre +
+                    "» (" + metros + " en línea recta).",
+                [{ label: "Cerrar", onClick: function () { estadoMapa.hidden = true; } }]
+            );
+        } else {
+            mostrarMensajeEstado("Ubicación fijada en el mapa.", [
+                { label: "Cerrar", onClick: function () { estadoMapa.hidden = true; } }
+            ]);
+        }
+    }
+
+    function activarModoElegirUbicacion(razon) {
+        modoElegirUbicacion = true;
+        contenedor.classList.add("mapa-eligiendo-punto");
+        if (locateBtn) locateBtn.classList.add("is-active");
+        mostrarMensajeEstado(
+            (razon || "GPS bloqueado en HTTP:") + " haz clic en cualquier punto del mapa para calcular la oficina más cercana.",
+            [
+                {
+                    label: "Usar centro del Campus",
+                    onClick: function () { fijarUbicacionUsuario(-17.7763, -63.1945, "Campus Central UAGRM"); }
+                },
+                {
+                    label: "Cancelar",
+                    onClick: function () {
+                        desactivarModoPunto();
+                        if (estadoMapa) estadoMapa.hidden = true;
+                    }
+                }
+            ]
+        );
+    }
+
+    mapa.on("click", function (ev) {
+        if (!modoElegirUbicacion || !ev || !ev.latlng) return;
+        fijarUbicacionUsuario(ev.latlng.lat, ev.latlng.lng, "Punto elegido en mapa");
+    });
+
+    function obtenerUbicacion() {
+        if (modoElegirUbicacion) {
+            desactivarModoPunto();
+            if (estadoMapa) estadoMapa.hidden = true;
+            return;
+        }
+        if (!window.isSecureContext || !navigator.geolocation) {
+            activarModoElegirUbicacion("GPS automático requiere HTTPS.");
+            return;
+        }
+        mostrarMensajeEstado("Obteniendo tu ubicación...", [
+            { label: "Elegir clic en mapa", onClick: function () { activarModoElegirUbicacion("Modo manual:"); } }
+        ]);
+        navigator.geolocation.getCurrentPosition(function (position) {
+            fijarUbicacionUsuario(position.coords.latitude, position.coords.longitude, "Tu GPS");
+        }, function () {
+            activarModoElegirUbicacion("Sin permiso GPS.");
+        }, { enableHighAccuracy: true, timeout: 6000 });
+    }
+
     if (locateBtn) locateBtn.addEventListener("click", obtenerUbicacion);
 
     function crearVentana(ambiente) {
@@ -378,6 +441,142 @@
         }
     }
 
+    const btnCapas = document.getElementById("btn-capas-portal");
+    const menuCapas = document.getElementById("capas-portal-menu");
+    const listaCapasUI = document.getElementById("capas-portal-lista");
+    if (btnCapas && menuCapas) {
+        btnCapas.addEventListener("click", function () {
+            const abierto = !menuCapas.hidden;
+            menuCapas.hidden = abierto;
+            btnCapas.setAttribute("aria-expanded", abierto ? "false" : "true");
+        });
+    }
+
+    const navOficinas = document.getElementById("nav-oficinas");
+    if (navOficinas) {
+        navOficinas.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            if (buscador && buscador.value) {
+                buscador.value = "";
+                if (ayuda) ayuda.hidden = true;
+            }
+            sedeActual = "";
+            document.querySelectorAll("[data-sede]").forEach(function (b) {
+                b.classList.toggle("is-active", !b.dataset.sede);
+            });
+            renderizarMarcadores(true);
+            renderizarLista();
+            if (buscador) buscador.focus();
+            if (lista) lista.scrollTop = 0;
+        });
+    }
+
+    function crearItemCapaPortal(etiqueta, color, checked, onChange) {
+        if (!listaCapasUI) return;
+        const lbl = document.createElement("label");
+        lbl.className = "capas-portal-item";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = Boolean(checked);
+        chk.addEventListener("change", function () { onChange(chk.checked); });
+        const sw = document.createElement("span");
+        sw.className = "capas-portal-swatch";
+        sw.style.background = color || "#143560";
+        const txt = document.createElement("span");
+        txt.textContent = etiqueta;
+        lbl.append(chk, sw, txt);
+        listaCapasUI.appendChild(lbl);
+    }
+
+    function cargarCapasSincronizadas() {
+        if (listaCapasUI) listaCapasUI.replaceChildren();
+        crearItemCapaPortal("Perímetro Campus UAGRM (45.5 ha)", "#991b1b", true, function (on) {
+            if (!capaCampus) return;
+            if (on) capaCampus.addTo(mapa);
+            else mapa.removeLayer(capaCampus);
+        });
+        crearItemCapaPortal("Edificios del Vicerrectorado", "#143560", true, function (on) {
+            if (!capaEdificios) return;
+            if (on) capaEdificios.addTo(mapa);
+            else mapa.removeLayer(capaEdificios);
+        });
+        crearItemCapaPortal("Oficinas del Vicerrectorado", "#8f1629", true, function (on) {
+            if (!capaMarcadores) return;
+            if (on) capaMarcadores.addTo(mapa);
+            else mapa.removeLayer(capaMarcadores);
+        });
+
+        const urlCapas = contenedor.dataset.urlCapasSig;
+        if (!urlCapas) return;
+        fetch(urlCapas)
+            .then(function (r) { return r.ok ? r.json() : { capas: [] }; })
+            .then(function (data) {
+                const publicadas = (data.capas || []).filter(function (c) {
+                    if (c.key === "sys:ambientes" || c.key === "sys:edificios") return false;
+                    return c.es_sistema ? Number(c.total || 0) > 0 : c.publicada === true;
+                });
+                function construirPopupExtra(titulo, subtitulo) {
+                    const box = document.createElement("div");
+                    const strong = document.createElement("strong");
+                    strong.textContent = titulo;
+                    box.appendChild(strong);
+                    if (subtitulo) {
+                        box.appendChild(document.createElement("br"));
+                        const small = document.createElement("small");
+                        small.textContent = subtitulo;
+                        box.appendChild(small);
+                    }
+                    return box;
+                }
+
+                function cargarYMostrarCapaExtra(c, color) {
+                    return fetch("/api/sig/capas/" + encodeURIComponent(c.key) + "/geojson/")
+                        .then(function (rr) { return rr.json(); })
+                        .then(function (fc) {
+                            const lyr = window.L.geoJSON(fc, {
+                                pointToLayer: function (f, ll) {
+                                    return window.L.circleMarker(ll, {
+                                        radius: 6,
+                                        fillColor: (f.properties && f.properties.color) || color,
+                                        color: "#ffffff",
+                                        weight: 1.5,
+                                        fillOpacity: 0.92,
+                                    });
+                                },
+                                style: function () {
+                                    return { color: color, fillColor: color, weight: 2.2, fillOpacity: 0.25 };
+                                },
+                                onEachFeature: function (f, l) {
+                                    const p = f.properties || {};
+                                    const tit = p.nombre || p.codigo || c.nombre;
+                                    const desc = p.tipo || p.categoria || p.superficie || "";
+                                    l.bindPopup(construirPopupExtra(tit, desc));
+                                }
+                            }).addTo(mapa);
+                            capasExtraLeaflet.set(c.key, lyr);
+                            if (capaMarcadores && capaMarcadores.bringToFront) capaMarcadores.bringToFront();
+                            return lyr;
+                        });
+                }
+
+                publicadas.forEach(function (c) {
+                    const color = (c.simbologia && c.simbologia.color) || "#1F6FEB";
+                    const activarInicial = c.visible !== false;
+                    crearItemCapaPortal(c.nombre + " (" + (c.total || 0) + ")", color, activarInicial, function (on) {
+                        const existente = capasExtraLeaflet.get(c.key);
+                        if (on) {
+                            if (existente) existente.addTo(mapa);
+                            else cargarYMostrarCapaExtra(c, color);
+                        } else if (existente) {
+                            mapa.removeLayer(existente);
+                        }
+                    });
+                    if (activarInicial) cargarYMostrarCapaExtra(c, color);
+                });
+            })
+            .catch(function () {});
+    }
+
     async function cargarDatos() {
         if (estadoMapa) estadoMapa.hidden = true;
         try {
@@ -389,6 +588,32 @@
             const datosAmbientes = await respuestas[0].json();
             const datosEdificios = await respuestas[1].json();
             ambientes = datosAmbientes.features || [];
+
+            if (contenedor.dataset.urlCampus) {
+                fetch(contenedor.dataset.urlCampus)
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (fcCampus) {
+                        if (!fcCampus) return;
+                        if (capaCampus) mapa.removeLayer(capaCampus);
+                        capaCampus = window.L.geoJSON(fcCampus, {
+                            style: {
+                                color: "#991b1b",
+                                weight: 2.4,
+                                dashArray: "8 5",
+                                fillColor: "#143560",
+                                fillOpacity: 0.08,
+                            },
+                            interactive: true,
+                            onEachFeature: function (f, l) {
+                                if (f.properties && f.properties.nombre) {
+                                    l.bindTooltip(f.properties.nombre + (f.properties.area_ha ? " · " + f.properties.area_ha + " ha" : ""), { sticky: true });
+                                }
+                            }
+                        }).addTo(mapa);
+                        if (capaCampus.bringToBack) capaCampus.bringToBack();
+                    })
+                    .catch(function () {});
+            }
 
             if (capaEdificios) mapa.removeLayer(capaEdificios);
             capaEdificios = window.L.geoJSON(datosEdificios, {
@@ -408,6 +633,7 @@
             mapa.on("moveend zoomend", actualizarFueraDeVista);
             renderizarMarcadores(true);
             renderizarLista();
+            cargarCapasSincronizadas();
 
             const seleccionInicial = contenedor.dataset.seleccion;
             if (seleccionInicial) {

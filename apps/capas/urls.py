@@ -8,6 +8,7 @@ urlpatterns = [
     path('api/schema/', views.api_schema, name='api_schema'),
     path('api/docs/', views.api_docs, name='api_docs'),
     path('api/sig/capas/', views.api_sig_capas, name='api_sig_capas'),
+    path('api/sig/campus/geojson/', views.api_sig_campus, name='api_sig_campus'),
     path('api/sig/capas/crear/', views.api_sig_capa_crear, name='api_sig_capa_crear'),
     path('api/sig/capas/importar/', views.api_sig_capa_importar, name='api_sig_capa_importar'),
     path('api/sig/capas/desde-seleccion/', views.api_sig_capa_seleccion, name='api_sig_capa_seleccion'),
