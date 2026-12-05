@@ -4,6 +4,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <link rel="icon" type="image/png" href="{% static 'portal/images/uagrm-escudo-claro.png' %}">
     <title>{% block title %}UbicaUAGRM{% endblock %}</title>
     <script>
         (function () {
@@ -25,23 +27,26 @@
     {% block encabezado %}
     <header class="encabezado">
         <a class="brand" href="{% url 'home' %}" aria-label="UbicaUAGRM, inicio">
-            <img class="brand-seal" src="{% static 'portal/images/uagrm-escudo.svg' %}" alt="">
+            <img class="brand-seal" src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="">
             <span class="marca">
                 <strong>UbicaUAGRM</strong>
                 <small>Universidad Autónoma Gabriel René Moreno</small>
             </span>
         </a>
         <nav class="nav" aria-label="Navegación principal">
+            <a class="nav-link" href="{% url 'home' %}">Portal</a>
+            <a class="nav-link" href="{% url 'visor' %}">Visor SIG</a>
+            <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
             {% if user.is_authenticated and user.is_staff %}
                 <a class="btn btn--sm btn--primario" href="{% url 'panel' %}">Ir al panel</a>
             {% else %}
-                <a class="nav-link" href="{% url 'home' %}#portal">El portal</a>
                 <a class="btn btn--sm" href="{% url 'login' %}">Acceso del personal</a>
             {% endif %}
             <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar a tema oscuro">☼</button>
         </nav>
     </header>
     {% endblock %}
+    {{ mapas_base|json_script:"mapas-base" }}
     <main>
         {% if messages %}
             <div class="message-stack" role="status">
@@ -52,7 +57,7 @@
         {% endif %}
         {% block content %}{% endblock %}
     </main>
-    <footer class="site-footer"><span class="footer-mark">UbicaUAGRM</span> · Universidad Autónoma Gabriel René Moreno</footer>
+    {% block pie %}<footer class="site-footer"><span class="footer-mark">UbicaUAGRM</span> · Universidad Autónoma Gabriel René Moreno</footer>{% endblock %}
     <script src="{% static 'portal/js/theme.js' %}"></script>
     {% block extra_scripts %}{% endblock %}
 </body>

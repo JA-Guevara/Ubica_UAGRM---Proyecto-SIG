@@ -1,0 +1,17 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block branding %}
+<h1 id="site-name">
+  <a href="{% url 'admin:index' %}">
+    <img src="{% static 'portal/images/uagrm-escudo.svg' %}" alt="" width="36" height="36">
+    UbicaUAGRM · Administración
+  </a>
+</h1>
+{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'portal/css/tokens.css' %}">
+<link rel="stylesheet" href="{% static 'geodatos/admin.css' %}">
+{% endblock %}

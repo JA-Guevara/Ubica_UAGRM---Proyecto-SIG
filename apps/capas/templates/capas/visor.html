@@ -1,0 +1,357 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Visor SIG · UbicaUAGRM{% endblock %}
+{% block body_class %}visor-sig{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+<link rel="stylesheet" href="{% static 'capas/visor.css' %}">
+{% endblock %}
+
+{% block encabezado %}
+<header class="encabezado visor-cabecera">
+    <a class="brand" href="{% url 'home' %}" aria-label="UbicaUAGRM, inicio">
+        <img class="brand-seal" src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="">
+        <span class="marca">
+            <strong>UbicaUAGRM</strong>
+            <small>Visor SIG · Capa 5 Vicerrectorado</small>
+        </span>
+    </a>
+    <nav class="nav" aria-label="Navegación del visor">
+        <a class="nav-link" href="{% url 'home' %}">Portal público</a>
+        <a class="nav-link nav-activo" href="{% url 'visor' %}">Visor SIG</a>
+        <a class="nav-link" id="btn-abrir-layout" href="{% url 'visor_layout' %}" target="_blank" rel="noopener">Layout / PDF</a>
+        <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
+        <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar a tema oscuro">☼</button>
+        {% if user.is_authenticated and user.is_staff %}
+            <a class="btn btn--sm btn--primario" href="{% url 'panel' %}">Ir al panel</a>
+        {% else %}
+            <a class="btn btn--sm" href="{% url 'login' %}">Acceso del personal</a>
+        {% endif %}
+    </nav>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="visor-workspace"
+     id="visor-app"
+     data-puede-editar="{{ puede_editar|yesno:'true,false' }}"
+     data-es-admin="{{ es_administrador|yesno:'true,false' }}">
+    <aside class="visor-panel" aria-label="Herramientas SIG">
+        <div class="visor-panel-hero">
+            <div>
+                <strong>Explorador SIG UAGRM</strong>
+                <small>{% if es_administrador %}Modo Administrador{% elif puede_editar %}Modo Editor · {{ grupo_usuario|default:"Grupo" }}{% else %}Consulta pública en WGS84{% endif %}</small>
+            </div>
+            <span class="pill {% if es_administrador %}pill--publicado{% else %}pill--neutro{% endif %}" style="padding: 3px 9px;">
+                {% if es_administrador %}Admin{% elif puede_editar %}Editor{% else %}Lectura{% endif %}
+            </span>
+        </div>
+
+        <div class="visor-tabs" role="tablist">
+            <button type="button" class="visor-tab is-active" data-tab="capas" role="tab">Capas</button>
+            <button type="button" class="visor-tab" data-tab="consultas" role="tab">Consultas</button>
+            {% if puede_editar %}
+                <button type="button" class="visor-tab" data-tab="edicion" role="tab">Edición</button>
+            {% endif %}
+        </div>
+
+        <div class="visor-tab-body is-active" data-pane="capas">
+            {% if es_administrador %}
+                <div class="visor-acciones-admin">
+                    <button type="button" class="btn btn--sm btn--primario" id="btn-nueva-capa">+ Capa vacía</button>
+                    <button type="button" class="btn btn--sm" id="btn-importar-capa">Importar</button>
+                </div>
+            {% endif %}
+            <div id="visor-capas-lista" class="capas-lista"></div>
+            <section class="visor-leyenda" aria-label="Leyenda automática">
+                <h3>Leyenda</h3>
+                <div id="visor-leyenda-items"></div>
+            </section>
+        </div>
+
+        <div class="visor-tab-body" data-pane="consultas" hidden>
+            <div class="bloque-herramienta">
+                <h3>Búsqueda global (RF-17)</h3>
+                <div class="fila-inline">
+                    <input id="sig-buscar-q" class="campo" type="search" placeholder="Oficina, edificio, extintor, sendero…">
+                    <button type="button" class="btn btn--sm btn--primario" id="btn-sig-buscar">Buscar</button>
+                </div>
+                <div id="sig-buscar-resultados" class="lista-compacta"></div>
+            </div>
+
+            <div class="bloque-herramienta">
+                <h3>Select by Attributes (RF-18 / RF-19)</h3>
+                <label class="campo-etiqueta">Capa
+                    <select id="attr-capa" class="campo"></select>
+                </label>
+                <div class="regla-grid">
+                    <select id="attr-campo" class="campo"></select>
+                    <select id="attr-op" class="campo">
+                        <option value="=">=</option>
+                        <option value="<>">&lt;&gt;</option>
+                        <option value=">">&gt;</option>
+                        <option value="<">&lt;</option>
+                        <option value="LIKE">LIKE</option>
+                    </select>
+                </div>
+                <div class="fila-inline">
+                    <input id="attr-valor" class="campo" type="text" placeholder="Valor o elige único →">
+                    <button type="button" class="btn btn--sm" id="btn-valores-unicos" title="Cargar valores únicos">Valores</button>
+                </div>
+                <select id="attr-unicos-lista" class="campo" hidden></select>
+                <div class="regla-grid">
+                    <select id="attr-logica" class="campo">
+                        <option value="AND">AND</option>
+                        <option value="OR">OR</option>
+                    </select>
+                    <select id="attr-modo" class="campo">
+                        <option value="nueva">Nueva selección</option>
+                        <option value="anadir">Añadir a selección</option>
+                        <option value="quitar">Quitar de selección</option>
+                        <option value="desde_seleccion">Desde selección actual</option>
+                    </select>
+                </div>
+                <button type="button" class="btn btn--sm btn--primario" id="btn-ejecutar-attr">Seleccionar por atributos</button>
+            </div>
+
+            <div class="bloque-herramienta">
+                <h3>Select by Location (RF-20)</h3>
+                <label class="campo-etiqueta">Capa objetivo
+                    <select id="loc-objetivo" class="campo"></select>
+                </label>
+                <label class="campo-etiqueta">Capa origen
+                    <select id="loc-origen" class="campo"></select>
+                </label>
+                <label class="campo-check"><input type="checkbox" id="loc-solo-sel"> Usar entidades seleccionadas del origen</label>
+                <select id="loc-predicado" class="campo">
+                    <option value="intersecta">Intersecta</option>
+                    <option value="dentro_de">Está dentro de</option>
+                    <option value="contiene">Contiene</option>
+                    <option value="a_distancia">Está a una distancia en metros</option>
+                </select>
+                <input id="loc-distancia" class="campo" type="number" min="0" step="1" value="50" placeholder="Distancia (m)">
+                <select id="loc-modo" class="campo">
+                    <option value="nueva">Nueva selección</option>
+                    <option value="anadir">Añadir a selección</option>
+                    <option value="quitar">Quitar de selección</option>
+                    <option value="desde_seleccion">Desde selección actual</option>
+                </select>
+                <button type="button" class="btn btn--sm btn--primario" id="btn-ejecutar-loc">Seleccionar por ubicación</button>
+            </div>
+
+            <div class="bloque-herramienta">
+                <h3>Buffer y entidad más cercana (RF-22)</h3>
+                <div class="fila-inline">
+                    <input id="buffer-radio" class="campo" type="number" min="5" max="5000" value="100" title="Radio en metros">
+                    <button type="button" class="btn btn--sm" id="btn-modo-buffer">Clic en mapa</button>
+                </div>
+                <div id="buffer-resultado" class="lista-compacta"></div>
+            </div>
+
+            <div class="bloque-herramienta">
+                <h3>Selección y medición (RF-23 / RF-24)</h3>
+                <div class="fila-inline">
+                    <button type="button" class="btn btn--sm" id="btn-medir-dist">Medir distancia</button>
+                    <button type="button" class="btn btn--sm" id="btn-medir-area">Medir área</button>
+                </div>
+                <p id="medicion-resultado" class="visor-ayuda" hidden></p>
+                {% if puede_editar %}
+                    <button type="button" class="btn btn--sm btn--primario" id="btn-capa-desde-sel">Crear capa desde selección</button>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if puede_editar %}
+            <div class="visor-tab-body" data-pane="edicion" hidden>
+                <div class="bloque-herramienta">
+                    <h3>Edición vectorial (RF-11..RF-16)</h3>
+                    <label class="campo-etiqueta">Capa activa para editar
+                        <select id="edit-capa" class="campo"></select>
+                    </label>
+                    <div class="fila-inline">
+                        <button type="button" class="btn btn--sm btn--primario" id="btn-toggle-edicion">Activar edición</button>
+                        <button type="button" class="btn btn--sm" id="btn-crear-gps">Punto en mi GPS</button>
+                    </div>
+                    <label class="campo-check"><input type="checkbox" id="chk-snapping" checked> Ajuste automático (snapping)</label>
+                    <div id="edicion-pendientes" class="edicion-pendientes" hidden>
+                        <p><strong id="edicion-conteo">0</strong> cambios sin guardar</p>
+                        <div class="fila-inline">
+                            <button type="button" class="btn btn--sm btn--primario" id="btn-guardar-edicion">Guardar cambios</button>
+                            <button type="button" class="btn btn--sm" id="btn-descartar-edicion">Descartar</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="bloque-herramienta">
+                    <h3>Historial de cambios (RF-16)</h3>
+                    <button type="button" class="btn btn--sm" id="btn-cargar-historial">Actualizar historial</button>
+                    <div id="visor-historial-lista" class="lista-compacta"></div>
+                </div>
+            </div>
+        {% endif %}
+    </aside>
+
+    <div class="visor-principal">
+        <div class="visor-mapa-wrap mapa-modo-calles" id="visor-mapa-wrap">
+            <div id="visor-mapa" class="visor-mapa" role="application" aria-label="Mapa SIG UAGRM"></div>
+            <div class="visor-controles-sup">
+                <div class="selector-mapa" aria-label="Mapa base">
+                    <button type="button" data-base="calles" class="is-active">Mapa</button>
+                    <button type="button" data-base="satelite">Satélite</button>
+                </div>
+                <div class="visor-herramientas-rapidas">
+                    <button type="button" class="btn btn--sm" id="btn-identificar">Identificar: ON</button>
+                    <button type="button" class="btn btn--sm" id="btn-toggle-tabla">Tabla de atributos</button>
+                    <button type="button" class="btn btn--sm" id="btn-limpiar-sel">Limpiar selección</button>
+                </div>
+            </div>
+            <div class="visor-estado-barra">
+                <span id="visor-coords">WGS84 · —</span>
+                <span id="visor-banner" class="visor-banner" hidden></span>
+            </div>
+        </div>
+
+        <section id="visor-tabla-panel" class="visor-tabla-panel" aria-label="Tabla de atributos">
+            <div class="tabla-barra">
+                <div class="fila-inline">
+                    <strong>Tabla:</strong>
+                    <select id="tabla-capa" class="campo campo-inline"></select>
+                    <input id="tabla-filtro" class="campo campo-inline" type="search" placeholder="Filtrar filas…">
+                    <button type="button" class="btn btn--sm" id="btn-tabla-todos">Todos</button>
+                    <button type="button" class="btn btn--sm" id="btn-tabla-sel">Solo seleccionados</button>
+                </div>
+                <div class="fila-inline">
+                    <span id="tabla-contador" class="pill pill--neutro">0 de 0 seleccionados</span>
+                    <button type="button" class="btn btn--sm" id="btn-zoom-sel">Zoom a selección</button>
+                    <a class="btn btn--sm" id="btn-exp-geojson" href="#">GeoJSON</a>
+                    <a class="btn btn--sm" id="btn-exp-csv" href="#">CSV</a>
+                    <a class="btn btn--sm" id="btn-exp-shp" href="#">Shapefile .zip</a>
+                </div>
+            </div>
+            <div class="tabla-scroll">
+                <table id="visor-tabla" class="tabla-atributos">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+{% if es_administrador %}
+<dialog id="dlg-capa" class="visor-dialogo tarjeta">
+    <form method="dialog" id="form-nueva-capa" class="dialogo-form">
+        <h2>Crear capa vectorial (WGS84)</h2>
+        <label class="campo-etiqueta">Plantilla rápida (opcional)
+            <select id="dlg-capa-plantilla" class="campo">
+                <option value="">— Capa vacía personalizada —</option>
+                {% for clave, pl in plantillas.items %}
+                    <option value="{{ clave }}">{{ pl.nombre }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="campo-etiqueta">Nombre de capa
+            <input id="dlg-capa-nombre" class="campo" type="text" required placeholder="Ej.: Puntos de acceso">
+        </label>
+        <label class="campo-etiqueta">Código (A-Z, 0-9, -)
+            <input id="dlg-capa-codigo" class="campo" type="text" placeholder="Ej.: PUNTOS-ACCESO">
+        </label>
+        <label class="campo-etiqueta">Tipo de geometría
+            <select id="dlg-capa-geom" class="campo">
+                <option value="Point">Punto</option>
+                <option value="LineString">Línea</option>
+                <option value="Polygon">Polígono</option>
+            </select>
+        </label>
+        <label class="campo-etiqueta">Campos (uno por línea: nombre:tipo:dominio opcional separado por coma)
+            <textarea id="dlg-capa-campos" class="campo" rows="4" placeholder="codigo:texto&#10;nombre:texto&#10;estado:texto:activo,inactivo"></textarea>
+        </label>
+        <div class="fila-inline">
+            <button type="submit" class="btn btn--primario">Crear capa</button>
+            <button type="button" class="btn" id="dlg-capa-cerrar">Cancelar</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="dlg-importar" class="visor-dialogo tarjeta">
+    <form id="form-importar-capa" class="dialogo-form">
+        <h2>Importar capa vectorial (RF-02)</h2>
+        <p class="visor-ayuda">Admite .gpkg, .geojson, Shapefile en .zip, .kml, .kmz y .csv (con lat/lon). Se reproyecta a WGS84 (EPSG:4326).</p>
+        <label class="campo-etiqueta">Archivo vectorial
+            <input id="imp-archivo" class="campo" type="file" accept=".gpkg,.geojson,.json,.zip,.kml,.kmz,.csv" required>
+        </label>
+        <label class="campo-etiqueta">Nombre de la capa (opcional)
+            <input id="imp-nombre" class="campo" type="text">
+        </label>
+        <label class="campo-etiqueta">SRID origen (solo si importas CSV en UTM)
+            <input id="imp-srid" class="campo" type="number" value="4326">
+        </label>
+        <div class="fila-inline">
+            <button type="submit" class="btn btn--primario">Importar</button>
+            <button type="button" class="btn" id="dlg-imp-cerrar">Cancelar</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
+
+<dialog id="dlg-ficha" class="visor-dialogo tarjeta">
+    <div class="dialogo-form">
+        <h2 id="dlg-ficha-titulo">Entidad</h2>
+        <div id="dlg-ficha-body" class="ficha-detalle-lista"></div>
+        <div class="fila-inline">
+            <a id="dlg-ficha-enlace" class="btn btn--sm btn--primario" href="#" hidden>Abrir ficha completa →</a>
+            <button type="button" class="btn btn--sm" id="dlg-ficha-cerrar">Cerrar</button>
+        </div>
+    </div>
+</dialog>
+
+{% if es_administrador %}
+<dialog id="dlg-propiedades" class="visor-dialogo tarjeta">
+    <form id="form-prop-capa" class="dialogo-form">
+        <h2>Propiedades y simbología (RF-04 / RF-05)</h2>
+        <input type="hidden" id="prop-capa-key">
+        <label class="campo-etiqueta">Nombre
+            <input id="prop-nombre" class="campo" type="text">
+        </label>
+        <label class="campo-etiqueta">Simbología
+            <select id="prop-modo" class="campo">
+                <option value="unico">Color único</option>
+                <option value="categoria">Por categoría (campo)</option>
+            </select>
+        </label>
+        <label class="campo-etiqueta">Color principal
+            <input id="prop-color" class="campo" type="color" value="#1F6FEB">
+        </label>
+        <label class="campo-etiqueta">Campo de categoría
+            <select id="prop-campo-cat" class="campo"></select>
+        </label>
+        <label class="campo-etiqueta">Campo para etiquetas
+            <select id="prop-campo-etiq" class="campo"></select>
+        </label>
+        <div id="prop-admin-campos">
+            <label class="campo-etiqueta">Esquema de campos (nombre:tipo:dominio1,dominio2)
+                <textarea id="prop-campos-texto" class="campo" rows="4"></textarea>
+            </label>
+        </div>
+        <div class="fila-inline">
+            <button type="submit" class="btn btn--primario">Aplicar</button>
+            <button type="button" class="btn" id="dlg-prop-cerrar">Cerrar</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
+
+{{ capas|json_script:"visor-capas-inicial" }}
+{{ campus_uagrm_geojson|json_script:"visor-campus-data" }}
+<input type="hidden" id="csrf-token-input" value="{{ csrf_token }}">
+{% endblock %}
+
+{% block pie %}{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+<script src="{% static 'capas/visor.js' %}"></script>
+{% endblock %}

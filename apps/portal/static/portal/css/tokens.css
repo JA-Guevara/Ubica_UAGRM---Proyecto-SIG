@@ -1,59 +1,94 @@
 :root {
     color-scheme: light;
-    --color-fondo: #f5f6f9;
+    --uagrm-marino: #0b1c38;
+    --uagrm-marino-med: #143560;
+    --uagrm-guindo: #7a1220;
+    --uagrm-guindo-vivo: #9c1a2e;
+    --uagrm-oro: #d7b76b;
+
+    --grad-cabecera: linear-gradient(122deg, #09162d 0%, #143560 46%, #741423 100%);
+    --grad-hero: linear-gradient(142deg, #7a1220 0%, #4b152a 38%, #10254a 76%, #091429 100%);
+    --grad-primario: linear-gradient(135deg, #8f1629 0%, #681020 52%, #143560 100%);
+    --grad-marino: linear-gradient(135deg, #163a68 0%, #0b1c38 100%);
+
+    --color-fondo: #f3f5f9;
     --color-superficie: #ffffff;
-    --color-superficie-2: #f8f8fb;
-    --color-borde: #e4e7ed;
-    --color-texto: #18233b;
-    --color-texto-suave: #6b7487;
+    --color-superficie-2: #f6f8fc;
+    --color-superficie-elevada: #ffffff;
+    --color-borde: #dfe4ee;
+    --color-texto: #162138;
+    --color-texto-titulo: #0d1a33;
+    --color-texto-suave: #5a657c;
+    --color-sobre-primario: #ffffff;
+
     --color-marca: #143560;
-    --color-marca-fuerte: #0b1c38;
-    --color-marca-suave: #244f82;
-    --color-acento: #78213f;
-    --color-acento-suave: #f5edef;
+    --color-marca-fuerte: #09162d;
+    --color-marca-suave: #e9eff8;
+    --color-enlace: #143560;
+    --color-acento: #7a1220;
+    --color-acento-suave: #f9ecef;
     --color-oro: #d7b76b;
-    --color-exito: #23855a;
-    --color-exito-suave: #e8f5ee;
+    --color-exito: #1c7c54;
+    --color-exito-suave: #e7f6ef;
     --color-alerta: #9a6700;
     --color-alerta-suave: #fff8df;
-    --color-error: #a12845;
-    --color-error-suave: #fff4f5;
-    --color-foco: #244f82;
-    --mapa-edificio: #78213f;
+    --color-error: #a61e34;
+    --color-error-suave: #fff2f4;
+    --color-foco: #245799;
+
+    --mapa-campus-borde: #8f1629;
+    --mapa-campus-relleno: #143560;
+    --mapa-edificio: #1b4375;
     --mapa-edificio-borde: #d7b76b;
+    --color-qr-fondo: #ffffff;
+
     --radio: 12px;
-    --radio-sm: 6px;
-    --sombra: 0 20px 55px rgba(16, 31, 67, 0.14);
-    --fuente: "Segoe UI", Arial, sans-serif;
+    --radio-sm: 8px;
+    --sombra: 0 14px 38px rgba(11, 28, 56, 0.12);
+    --sombra-suave: 0 4px 14px rgba(11, 28, 56, 0.08);
+    --transicion: 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    --fuente: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
     --fuente-marca: Georgia, "Times New Roman", serif;
 }
 
 [data-theme="dark"] {
     color-scheme: dark;
-    --color-fondo: #0b1c38;
-    --color-superficie: #101f43;
-    --color-superficie-2: #17294b;
-    --color-borde: #2b3a58;
-    --color-texto: #edf1f8;
-    --color-texto-suave: #bdc6d8;
-    --color-marca: #8bb8ff;
-    --color-marca-fuerte: #09142d;
-    --color-marca-suave: #3e6598;
-    --color-acento: #e77b9c;
-    --color-acento-suave: #4d2434;
-    --color-oro: #d7b76b;
-    --color-exito: #62c79b;
-    --color-exito-suave: #173c31;
-    --color-alerta: #eccb78;
-    --color-alerta-suave: #44391d;
-    --color-error: #f09aaa;
-    --color-error-suave: #4b2631;
-    --color-foco: #8bb8ff;
-    --mapa-edificio: #a0395b;
-    --mapa-edificio-borde: #d7b76b;
-    --radio: 12px;
-    --radio-sm: 6px;
-    --sombra: 0 20px 55px rgba(0, 0, 0, 0.34);
-    --fuente: "Segoe UI", Arial, sans-serif;
-    --fuente-marca: Georgia, "Times New Roman", serif;
+    --grad-cabecera: linear-gradient(122deg, #071020 0%, #0f274a 48%, #65111f 100%);
+    --grad-hero: linear-gradient(142deg, #6d101d 0%, #431325 38%, #0e2040 76%, #080f1f 100%);
+    --grad-primario: linear-gradient(135deg, #9d1a2e 0%, #711223 55%, #163968 100%);
+    --grad-marino: linear-gradient(135deg, #1b4275 0%, #0c1b36 100%);
+
+    --color-fondo: #090e1a;
+    --color-superficie: #0f1729;
+    --color-superficie-2: #162036;
+    --color-superficie-elevada: #1c2842;
+    --color-borde: rgba(148, 163, 184, 0.2);
+    --color-texto: #edf2f8;
+    --color-texto-titulo: #ffffff;
+    --color-texto-suave: #99a7bf;
+    --color-sobre-primario: #ffffff;
+
+    --color-marca: #e3ecfa;
+    --color-marca-fuerte: #070d19;
+    --color-marca-suave: rgba(29, 71, 132, 0.34);
+    --color-enlace: #9bc0ff;
+    --color-acento: #c82a45;
+    --color-acento-suave: rgba(168, 28, 52, 0.24);
+    --color-oro: #e2c475;
+    --color-exito: #5dd19f;
+    --color-exito-suave: rgba(35, 133, 90, 0.22);
+    --color-alerta: #f1cb6f;
+    --color-alerta-suave: rgba(180, 125, 18, 0.22);
+    --color-error: #ff99aa;
+    --color-error-suave: rgba(166, 30, 52, 0.24);
+    --color-foco: #e2c475;
+
+    --mapa-campus-borde: #e2435d;
+    --mapa-campus-relleno: #1a3b6e;
+    --mapa-edificio: #295996;
+    --mapa-edificio-borde: #e2c475;
+    --color-qr-fondo: #ffffff;
+
+    --sombra: 0 20px 52px rgba(0, 0, 0, 0.48);
+    --sombra-suave: 0 6px 20px rgba(0, 0, 0, 0.32);
 }

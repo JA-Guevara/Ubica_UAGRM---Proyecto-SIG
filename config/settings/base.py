@@ -11,6 +11,7 @@ SECRET_KEY = env.str('SECRET_KEY')
 DEBUG = env.bool('DEBUG', default=False)
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
 # --- Aplicaciones -----------------------------------------------------------
 DJANGO_APPS = [
@@ -26,6 +27,7 @@ DJANGO_APPS = [
 PROJECT_APPS = [
     'apps.core',       # utilidades del proyecto (comandos verificar, proteger_tablas)
     'apps.geodatos',   # modelo de datos geográfico común (edificio, ambiente, unidad...)
+    'apps.capas',      # motor SIG genérico de capas, consultas espaciales y exportación
     'apps.portal',     # sitio público y panel de oficinas
 ]
 INSTALLED_APPS = DJANGO_APPS + PROJECT_APPS
@@ -53,6 +55,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.portal.context_processors.mapas_base',
             ],
         },
     },
@@ -100,3 +103,32 @@ MAILERS = {
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'panel'
 LOGOUT_REDIRECT_URL = 'home'
+
+# --- Mapas base (servicios externos, sin clave) ---------------------------
+_MAPA_BASE_ZOOM_MAX = env.int('MAPA_BASE_ZOOM_MAX', default=19)
+MAPAS_BASE = {
+    'calles': {
+        'nombre': 'Mapa',
+        'url': env.str(
+            'MAPA_BASE_CALLES_URL',
+            default='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        ),
+        'atribucion': env.str(
+            'MAPA_BASE_CALLES_ATRIBUCION',
+            default='© OpenStreetMap',
+        ),
+        'zoom_max': _MAPA_BASE_ZOOM_MAX,
+    },
+    'satelite': {
+        'nombre': 'Satélite',
+        'url': env.str(
+            'MAPA_BASE_SATELITE_URL',
+            default='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        ),
+        'atribucion': env.str(
+            'MAPA_BASE_SATELITE_ATRIBUCION',
+            default='Imágenes © Esri',
+        ),
+        'zoom_max': _MAPA_BASE_ZOOM_MAX,
+    },
+}

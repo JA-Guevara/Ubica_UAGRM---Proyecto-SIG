@@ -1,0 +1,40 @@
+:root {
+    --primary: var(--color-marca);
+    --secondary: var(--color-acento);
+    --accent: var(--color-oro);
+    --primary-fg: var(--color-superficie);
+    --header-bg: var(--color-marca-fuerte);
+    --header-color: var(--color-superficie);
+    --header-link-color: var(--color-superficie);
+    --link-fg: var(--color-marca);
+    --link-hover-color: var(--color-acento);
+    --link-selected-fg: var(--color-superficie);
+}
+
+[data-theme="dark"] {
+    --primary: var(--color-marca);
+    --secondary: var(--color-acento);
+    --accent: var(--color-oro);
+    --primary-fg: var(--color-texto);
+    --header-bg: var(--color-marca-fuerte);
+    --header-color: var(--color-texto);
+    --header-link-color: var(--color-texto);
+    --link-fg: var(--color-marca);
+    --link-hover-color: var(--color-acento);
+    --link-selected-fg: var(--color-texto);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --primary: var(--color-marca);
+        --secondary: var(--color-acento);
+        --accent: var(--color-oro);
+        --primary-fg: var(--color-texto);
+        --header-bg: var(--color-marca-fuerte);
+        --header-color: var(--color-texto);
+        --header-link-color: var(--color-texto);
+        --link-fg: var(--color-marca);
+        --link-hover-color: var(--color-acento);
+        --link-selected-fg: var(--color-texto);
+    }
+}

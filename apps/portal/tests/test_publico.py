@@ -30,6 +30,8 @@ class PortalPublicoTests(TestCase):
         self.assertIn('data-url-buscar="/api/buscar/"', content)
         self.assertIn('data-accion="tema"', content)
         self.assertIn('aria-label="Cambiar a tema oscuro"', content)
+        self.assertIn(f'href="{reverse("visor")}"', content)
+        self.assertIn(f'href="{reverse("api_docs")}"', content)
 
     def test_filtros_por_sede(self):
         response = self.client.get(reverse('home'))

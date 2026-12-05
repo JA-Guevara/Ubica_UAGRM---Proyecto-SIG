@@ -1,0 +1,169 @@
+{% extends "portal/base.html" %}
+{% load static l10n %}
+
+{% block title %}{{ ambiente.nombre }} · UbicaUAGRM{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="{% static 'portal/css/ficha.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="ficha-pagina">
+    <nav class="ficha-migas" aria-label="Migas de pan">
+        <a href="{% url 'home' %}">Mapa</a>
+        <span aria-hidden="true">›</span>
+        <a href="{% url 'home' %}#office-list">Oficinas</a>
+        <span aria-hidden="true">›</span>
+        <span>{{ ambiente.nombre }}</span>
+    </nav>
+
+    <div class="ficha-titulo">
+        <div>
+            <h1>{{ ambiente.nombre }}</h1>
+            {% if ambiente.unidad_padre %}
+                <p>{{ ambiente.unidad_padre }} · Vicerrectorado</p>
+            {% elif ambiente.unidad %}
+                <p>{{ ambiente.unidad }} · Vicerrectorado</p>
+            {% endif %}
+        </div>
+        <div class="ficha-botones">
+            <a class="btn btn--primario" href="{{ url_mapa }}">Ver en el mapa</a>
+            <button class="btn" type="button" id="compartir-ficha" data-url="{{ url_absoluta }}">Compartir</button>
+        </div>
+    </div>
+    <p class="compartir-estado" id="compartir-estado" role="status" hidden></p>
+
+    <div class="ficha-grid">
+        <section class="tarjeta ficha-datos">
+            <h2>Datos de la oficina</h2>
+            <dl>
+                <div><dt>Edificio</dt><dd>{% if ambiente.edificio %}{{ ambiente.edificio }}{% if ambiente.edificio_codigo %} <span class="nota">· {{ ambiente.edificio_codigo }}</span>{% endif %}{% else %}Sin edificio registrado{% endif %}</dd></div>
+                <div><dt>Piso</dt><dd>{{ ambiente.piso_texto }}</dd></div>
+                <div><dt>Horario</dt><dd>{% if ambiente.horario %}{{ ambiente.horario }}{% else %}Sin horario registrado{% endif %}</dd></div>
+                <div><dt>Teléfono</dt><dd>{% if ambiente.telefono %}{{ ambiente.telefono }}{% else %}Sin teléfono registrado{% endif %}</dd></div>
+                <div><dt>Sede</dt><dd>{{ ambiente.sede|default:"Sin sede registrada" }}</dd></div>
+                <div><dt>Código</dt><dd>{{ ambiente.codigo }}</dd></div>
+            </dl>
+        </section>
+
+        <section class="tarjeta ficha-ubicacion">
+            <h2>Ubicación</h2>
+            <div class="ficha-minimapa mapa-modo-calles" id="ficha-minimapa"
+                 data-lat="{{ ambiente.lat|unlocalize }}" data-lon="{{ ambiente.lon|unlocalize }}"
+                 data-nombre="{{ ambiente.nombre }}"></div>
+            <p class="coordenadas">{{ ambiente.lat|unlocalize }}, {{ ambiente.lon|unlocalize }} · WGS84</p>
+        </section>
+
+        <section class="tarjeta ficha-tramites">
+            <h2>Trámites y servicios</h2>
+            {% if ambiente.servicios %}
+                <div class="ficha-servicios">
+                    {% for servicio in ambiente.servicios %}
+                        <span class="pill">{{ servicio }}</span>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p>Sin trámites registrados</p>
+            {% endif %}
+            {% if ambiente.descripcion %}
+                <p>{{ ambiente.descripcion }}</p>
+            {% endif %}
+        </section>
+
+        <section class="tarjeta ficha-qr">
+            <h2>Abre esta ficha en tu celular</h2>
+            <div class="qr-contenido">
+                <img src="{{ url_qr }}" alt="Código QR de {{ ambiente.nombre }}">
+                <p>Escanea el código o imprímelo para pegarlo en la puerta de la oficina.</p>
+            </div>
+            <a class="btn btn--primario" href="{{ url_qr_descarga }}">Descargar QR</a>
+        </section>
+    </div>
+
+    <footer class="ficha-pie">
+        {% if ambiente.verificado_en %}
+            <span>Última verificación en campo: {{ ambiente.verificado_en|date:"d/m/Y" }}</span>
+        {% else %}
+            <span>Esta oficina todavía no se verificó en campo.</span>
+        {% endif %}
+        {% if ambiente.grupo %}
+            <span> · Datos del grupo {{ ambiente.grupo }}</span>
+        {% endif %}
+    </footer>
+</div>
+{{ edificio_geojson|json_script:"ficha-edificio-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+    var minimapa = document.getElementById("ficha-minimapa");
+    if (minimapa && window.L) {
+        var lat = Number(String(minimapa.dataset.lat).replace(",", "."));
+        var lon = Number(String(minimapa.dataset.lon).replace(",", "."));
+        var mapa = window.L.map(minimapa, {
+            zoomControl: false,
+            scrollWheelZoom: false,
+            attributionControl: true
+        }).setView([lat, lon], 18);
+        var mapasEl = document.getElementById("mapas-base");
+        var mapasBase = mapasEl ? JSON.parse(mapasEl.textContent) : {};
+        var cfgCalles = mapasBase.calles || {};
+        if (cfgCalles.url) {
+            window.L.tileLayer(cfgCalles.url, {
+                maxZoom: Number(cfgCalles.zoom_max) || 19,
+                attribution: cfgCalles.atribucion || ""
+            }).addTo(mapa);
+        }
+        var edificioEl = document.getElementById("ficha-edificio-data");
+        var edificioGeo = edificioEl ? JSON.parse(edificioEl.textContent) : null;
+        if (edificioGeo) {
+            var capaEdificio = window.L.geoJSON(edificioGeo, {
+                style: {
+                    color: "var(--mapa-edificio-borde)",
+                    fillColor: "var(--mapa-edificio)",
+                    fillOpacity: 0.35,
+                    weight: 2
+                }
+            }).addTo(mapa);
+            if (capaEdificio.getBounds().isValid()) {
+                mapa.fitBounds(capaEdificio.getBounds(), { padding: [24, 24], maxZoom: 19 });
+            }
+        }
+        window.L.circleMarker([lat, lon], {
+            radius: 15,
+            color: "transparent",
+            fillColor: "var(--color-acento)",
+            fillOpacity: 0.22
+        }).addTo(mapa);
+        window.L.circleMarker([lat, lon], {
+            radius: 8,
+            color: "var(--color-fondo)",
+            weight: 3,
+            fillColor: "var(--color-acento)",
+            fillOpacity: 1
+        }).addTo(mapa).bindPopup(minimapa.dataset.nombre);
+    }
+
+    var boton = document.getElementById("compartir-ficha");
+    var estado = document.getElementById("compartir-estado");
+    if (boton) {
+        boton.addEventListener("click", function () {
+            var url = boton.dataset.url;
+            if (navigator.share) {
+                navigator.share({ title: document.title, url: url }).catch(function () {});
+                return;
+            }
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(url).then(function () {
+                    estado.hidden = false;
+                    estado.textContent = "Enlace copiado.";
+                });
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

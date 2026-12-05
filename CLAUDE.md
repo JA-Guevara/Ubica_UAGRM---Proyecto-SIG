@@ -15,7 +15,8 @@ Materia INF442-SA (2-2026), capa 5 · Vicerrectorado (2).
 config/env.py            lee .env (DB_*, SECRET_KEY, GDAL/GEOS). Único lugar para configuración variable
 config/settings/         base.py · dev.py (manage.py) · prod.py (wsgi/asgi)
 apps/core/               comandos: verificar, proteger_tablas
-apps/geodatos/           modelo de datos común: grupo, sede, edificio, unidad, tipo_ambiente, ambiente, perfil
+apps/geodatos/           modelo de datos común: grupo, sede, edificio, unidad, tipo_ambiente, ambiente, punto_interes, area, via, foto, perfil
+apps/capas/              motor SIG genérico, importación multi-formato, consultas PostGIS, visor (/visor/), layout PDF y OpenAPI (/api/docs/)
 apps/portal/             portal público, API JSON del mapa, acceso del personal y panel
 apps/portal/views/       publico.py · ficha.py · api.py · acceso.py · panel.py
 apps/portal/static/portal/css/   tokens.css (colores) · base.css (componentes comunes) · <pantalla>.css

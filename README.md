@@ -52,24 +52,50 @@ UbicaUAGRM/
    Te dice qué falta: `.env`, contraseña, GDAL, conexión o PostGIS.
    Si la conexión falla por red, usa el *Session pooler* (instrucciones dentro del `.env`).
 
-5. **Crea las tablas y el administrador**:
+5. **Crea las tablas, roles y el administrador**:
    ```powershell
    python manage.py migrate
    python manage.py proteger_tablas
+   python manage.py crear_roles
    python manage.py createsuperuser
    python manage.py runserver
    ```
-   - Portal público: http://127.0.0.1:8000/
-   - Admin de Django: http://127.0.0.1:8000/admin/
 
-`migrate` activa PostGIS solo. `proteger_tablas` activa RLS en Supabase para que su API automática no exponga las tablas; ejecútalo después de cada `migrate`.
+6. **Carga completa del Vicerrectorado (con correcciones y capas complementarias)**:
+   ```powershell
+   python manage.py cargar_datos_vicerrectorado
+   ```
+   También puedes usar `python manage.py importar_gpkg data\vicerrectorado\edificio_vicerrectorado.gpkg --grupo 5 --unidades data\vicerrectorado\unidades.json --publicar`.
+
+`migrate` activa PostGIS y `unaccent`. `proteger_tablas` activa RLS en Supabase para que su API automática no exponga las tablas; ejecútalo después de cada `migrate`. `crear_roles` crea o actualiza de forma idempotente el grupo de permisos `Editores`.
+
+## Rutas principales
+
+- `/` — Portal público ciudadano con mapa interactivo, filtros por sede y buscador.
+- `/visor/` — Visor SIG Web completo estilo ArcMap: gestor de capas y simbología, tabla de atributos editable, importación multi-formato (`.gpkg`, `.geojson`, `.zip` Shapefile, `.kml`/`.kmz`, `.csv`), exportación (`GeoJSON`, `CSV`, `Shapefile .zip`), digitalización/snapping con Leaflet-Geoman, `Select by Attributes`, `Select by Location`, buffer geodésico, medición y creación de capas desde selección.
+- `/visor/layout/` — Compositor de plano digital con leyenda, escala, norte, grilla WGS84, tabla de infraestructura e impresión/exportación a PDF.
+- `/api/docs/` y `/api/schema/` — Documentación OpenAPI 3.0.3 de la API REST/GeoJSON.
+- `/oficina/<codigo>/` y `/oficina/<codigo>/qr.svg` — Ficha pública móvil y QR en SVG (`?descargar=1`).
+- `/api/mapa/ambientes/`, `/api/mapa/edificios/`, `/api/buscar/` — API GeoJSON/JSON del portal público.
+- `/acceso/`, `/salir/`, `/panel/` — Acceso editorial por grupo y panel de oficinas.
+- `/admin/` — Administración completa de Django (`geodatos`, `capas`, catálogo y usuarios).
+
+## Tema claro y oscuro
+
+- Pulsa el botón **☼** en la cabecera del portal público, acceso o panel para alternar entre modo claro y oscuro.
+- La preferencia se persiste en `localStorage` bajo la clave `ubica-tema` (`light` o `dark`) mediante el atributo `data-theme` en `<html>`; si no existe preferencia guardada, se respeta `prefers-color-scheme` del navegador.
+
+## Fuentes externas
+
+- Los mapas base (OpenStreetMap para calles y Esri World Imagery para satélite) son servicios externos que **no requieren clave API** y no se almacenan en PostGIS.
+- Se configuran mediante las variables `MAPA_BASE_*` de `.env` (`MAPA_BASE_CALLES_URL`, `MAPA_BASE_CALLES_ATRIBUCION`, `MAPA_BASE_SATELITE_URL`, `MAPA_BASE_SATELITE_ATRIBUCION` y `MAPA_BASE_ZOOM_MAX`).
+- `python manage.py verificar` comprueba automáticamente la conectividad y dominio de cada fuente externa configurada.
 
 ## Servidor público
 
-Variables en el servidor: `DJANGO_SETTINGS_MODULE=config.settings.prod`, `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` y las `DB_*`. Instalar con `pip install -r requirements/prod.txt` y ejecutar `python manage.py collectstatic`.
+Variables en el servidor: `DJANGO_SETTINGS_MODULE=config.settings.prod`, `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `EMAIL_BACKEND` (`django.core.mail.backends.smtp.EmailBackend`) y las `DB_*`. Instalar con `pip install -r requirements/prod.txt` y ejecutar `python manage.py collectstatic`.
 
 ## Notas
 
 - El plan gratuito de Supabase pausa el proyecto tras 7 días de poca actividad: ábrelo antes de una demo.
 - `python manage.py check --deploy --settings=config.settings.prod` revisa la configuración de producción.
-# Ubica_UAGRM---Proyecto-SIG

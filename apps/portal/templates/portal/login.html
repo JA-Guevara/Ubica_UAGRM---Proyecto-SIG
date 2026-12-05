@@ -1,40 +1,112 @@
-{% extends 'portal/base.html' %}
 {% load static %}
-
-{% block title %}Administración | UbicaUAGRM{% endblock %}
-
-{% block content %}
-<section class="auth-shell">
-    <div class="auth-layout">
-        <div class="auth-note">
-            <img class="auth-note-seal" src="{% static 'portal/images/uagrm-escudo.png' %}" alt="">
-            <p class="eyebrow">ÁREA DE ADMINISTRACIÓN</p>
-            <h1>Gestiona el mapa universitario.</h1>
-            <p>Este acceso es exclusivo para administradores autorizados de UbicaUAGRM.</p>
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="{% static 'portal/images/uagrm-escudo-claro.png' %}">
+    <title>Acceso del personal · UbicaUAGRM</title>
+    <script>
+        (function () {
+            try {
+                var tema = localStorage.getItem('ubica-tema');
+                if (tema === 'dark' || tema === 'light') document.documentElement.setAttribute('data-theme', tema);
+                else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme', 'dark');
+            } catch (error) {}
+        }());
+    </script>
+    <link rel="stylesheet" href="{% static 'portal/css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'portal/css/acceso.css' %}">
+</head>
+<body class="acceso-body">
+<main class="acceso-shell">
+    <aside class="acceso-marca" aria-label="UbicaUAGRM">
+        <div class="acceso-marca-cabecera">
+            <img src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="">
+            <strong>UbicaUAGRM</strong>
         </div>
-        <div class="auth-card">
-            <div class="auth-card-head">
-                <h2>Acceso administrador</h2>
-                <p class="muted">Ingresa con tu cuenta autorizada para administrar las oficinas.</p>
-            </div>
+        <svg class="acceso-contornos" viewBox="0 0 700 420" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M60 320 190 210 310 270 430 150 620 220 560 360 360 380Z"/>
+                <path d="M190 210 185 335M310 270 330 390M430 150 430 350M560 360 620 220"/>
+                <path d="M98 292 220 300 245 176M470 190 535 250 650 230M250 176 350 220 430 150"/>
+            </g>
+        </svg>
+        <div class="acceso-marca-contenido">
+            <h1>Acceso del personal</h1>
+            <p>Administra las oficinas, los edificios y lo que se publica en el mapa universitario.</p>
+            <ul>
+                <li>Publica o retira oficinas del mapa público</li>
+                <li>Corrige datos y ubicaciones en WGS84</li>
+                <li>Imprime el código QR de cada oficina</li>
+            </ul>
+        </div>
+        <p class="acceso-pie">Sistema de Información Geográfica · INF442 · 2-2026</p>
+    </aside>
+
+    <section class="acceso-formulario">
+        <div class="acceso-movil-marca">
+            <img src="{% static 'portal/images/uagrm-escudo.png' %}" alt="">
+            <strong>UbicaUAGRM</strong>
+        </div>
+        <div class="acceso-card">
+            <header>
+                <h2>Iniciar sesión</h2>
+                <p>Usa la cuenta que te asignó el administrador del sistema.</p>
+            </header>
             {% if form.errors %}
-                <p class="form-error" role="alert">No se pudo iniciar sesión. Verifica tus credenciales y que tu cuenta tenga permisos de administración.</p>
+                {% for error in form.non_field_errors %}
+                    <div class="acceso-alerta" role="alert">{{ error }}</div>
+                {% endfor %}
+                {% if not form.non_field_errors %}
+                    <div class="acceso-alerta" role="alert">Ingresa tu usuario y contraseña para continuar.</div>
+                {% endif %}
             {% endif %}
-            <form method="post">
+            <form method="post" novalidate>
                 {% csrf_token %}
-                <input type="hidden" name="next" value="{{ next }}">
-                <div class="form-field">
+                <input type="hidden" name="next" value="{{ next|default:'' }}">
+                <div class="acceso-campo">
                     <label for="{{ form.username.id_for_label }}">Usuario</label>
                     {{ form.username }}
                 </div>
-                <div class="form-field">
+                <div class="acceso-campo">
                     <label for="{{ form.password.id_for_label }}">Contraseña</label>
-                    {{ form.password }}
+                    <div class="acceso-password">
+                        {{ form.password }}
+                        <button type="button" id="mostrar-password" aria-pressed="false">Mostrar</button>
+                    </div>
                 </div>
-                <button class="button button-primary button-full" type="submit">Ingresar a administración <span class="button-arrow" aria-hidden="true">→</span></button>
+                <button class="acceso-submit" type="submit">Ingresar</button>
             </form>
-            <a class="back-link" href="{% url 'home' %}">← Volver al mapa público</a>
+            <div class="acceso-enlaces">
+                <a href="{% url 'home' %}">← Volver al mapa público</a>
+                <span>Solo personal autorizado</span>
+            </div>
         </div>
-    </div>
-</section>
-{% endblock %}
+    </section>
+</main>
+<script>
+    (function () {
+        var boton = document.getElementById('mostrar-password');
+        var password = document.querySelector('input[name="password"]');
+        if (!boton || !password) return;
+        boton.addEventListener('click', function () {
+            var visible = password.type === 'text';
+            password.type = visible ? 'password' : 'text';
+            boton.textContent = visible ? 'Mostrar' : 'Ocultar';
+            boton.setAttribute('aria-pressed', String(!visible));
+        });
+        var usuario = document.querySelector('input[name="username"]');
+        if (usuario) usuario.focus();
+        var formulario = document.querySelector('.acceso-card form');
+        if (formulario) formulario.addEventListener('submit', function () {
+            var enviar = formulario.querySelector('.acceso-submit');
+            if (enviar) {
+                enviar.disabled = true;
+                enviar.textContent = 'Ingresando…';
+            }
+        });
+    }());
+</script>
+</body>
+</html>

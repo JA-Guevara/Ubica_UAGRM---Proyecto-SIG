@@ -1,0 +1,89 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { font-family: var(--fuente); color: var(--color-texto); background: var(--color-fondo); }
+.acceso-shell { min-height: 100vh; display: grid; grid-template-columns: minmax(320px, 1.05fr) minmax(340px, 0.95fr); }
+
+.acceso-marca {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 38px 8%;
+    background: var(--grad-hero);
+    color: #ffffff;
+}
+
+.acceso-marca::after {
+    content: "";
+    position: absolute;
+    left: -30px;
+    top: 8%;
+    width: 320px;
+    height: 410px;
+    background: url("../images/uagrm-escudo-agua.png") center / contain no-repeat;
+    opacity: 0.09;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(155deg, rgba(0, 0, 0, 1) 15%, rgba(0, 0, 0, 0.2) 70%, transparent 98%);
+    mask-image: linear-gradient(155deg, rgba(0, 0, 0, 1) 15%, rgba(0, 0, 0, 0.2) 70%, transparent 98%);
+}
+
+.acceso-marca-cabecera { display: flex; align-items: center; gap: 12px; font-family: var(--fuente-marca); font-size: 20px; color: #ffffff; z-index: 2; }
+.acceso-marca-cabecera img { width: 52px; height: 52px; object-fit: contain; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35)); }
+.acceso-contornos { position: absolute; right: -10%; bottom: -2%; width: 78%; color: var(--color-oro); opacity: 0.25; }
+.acceso-marca-contenido { position: relative; z-index: 2; max-width: 520px; margin: auto 0; }
+.acceso-marca-contenido h1 { margin: 0 0 18px; font-family: var(--fuente-marca); font-size: clamp(38px, 4.8vw, 64px); line-height: 1.04; color: #ffffff; }
+.acceso-marca-contenido p { max-width: 480px; font-size: 17.5px; line-height: 1.55; color: rgba(241, 245, 250, 0.9); }
+.acceso-marca-contenido ul { display: grid; gap: 10px; margin: 26px 0 0; padding: 0; list-style: none; color: rgba(241, 245, 250, 0.92); }
+.acceso-marca-contenido li { line-height: 1.45; }
+.acceso-marca-contenido li::before { content: "•"; margin-right: 10px; color: var(--color-oro); }
+.acceso-pie { position: relative; z-index: 2; margin: auto 0 0; color: rgba(240, 224, 178, 0.85); font-size: 12px; letter-spacing: 0.04em; }
+
+.acceso-formulario { display: grid; place-items: center; padding: 32px clamp(16px, 4vw, 48px); background: var(--color-fondo); min-width: 0; }
+.acceso-card {
+    width: min(430px, 100%);
+    max-width: 100%;
+    padding: 32px 28px;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background: var(--color-superficie);
+    box-shadow: var(--sombra);
+}
+.acceso-card header { margin-bottom: 24px; }
+.acceso-card h2 { margin: 0 0 8px; font-family: var(--fuente-marca); color: var(--color-texto-titulo); font-size: 30px; }
+.acceso-card header p { margin: 0; color: var(--color-texto-suave); line-height: 1.5; }
+.acceso-alerta { margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--color-error); border-radius: var(--radio-sm); background: var(--color-error-suave); color: var(--color-error); line-height: 1.4; }
+.acceso-campo { display: grid; gap: 7px; margin-bottom: 16px; }
+.acceso-campo label { font-weight: 700; font-size: 14px; color: var(--color-texto-titulo); }
+.acceso-campo input { width: 100%; height: 46px; border: 1px solid var(--color-borde); border-radius: var(--radio-sm); background: var(--color-superficie-2); color: var(--color-texto); padding: 0 13px; }
+.acceso-campo input:focus { border-color: var(--color-foco); outline: 3px solid var(--color-foco); outline-offset: 1px; }
+.acceso-password { position: relative; }
+.acceso-password input { padding-right: 82px; }
+.acceso-password button { position: absolute; right: 8px; top: 7px; height: 32px; border: 0; background: transparent; color: var(--color-enlace); font-weight: 700; cursor: pointer; }
+.acceso-submit {
+    width: 100%;
+    height: 48px;
+    border: 1px solid rgba(215, 183, 107, 0.55);
+    border-radius: var(--radio-sm);
+    background: var(--grad-primario);
+    background-size: 185% 185%;
+    color: #ffffff;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-position 0.35s ease;
+}
+.acceso-submit:hover { background-position: 100% 50%; }
+.acceso-submit:disabled { opacity: 0.65; cursor: wait; }
+.acceso-enlaces { display: flex; justify-content: space-between; gap: 16px; margin-top: 20px; color: var(--color-texto-suave); font-size: 13px; }
+.acceso-enlaces a { color: var(--color-enlace); font-weight: 700; }
+.acceso-movil-marca { display: none; }
+
+@media (max-width: 920px) {
+    .acceso-shell { display: block; min-height: 100vh; }
+    .acceso-marca { display: none; }
+    .acceso-formulario { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 24px 16px; }
+    .acceso-card { padding: 24px 20px; }
+    .acceso-movil-marca { display: flex; align-items: center; gap: 10px; width: 430px; max-width: 100%; margin: 0 auto 18px; color: var(--color-texto-titulo); font-family: var(--fuente-marca); font-size: 18px; }
+    .acceso-movil-marca img { width: 44px; height: 44px; object-fit: contain; }
+    .acceso-card h2 { font-size: 26px; }
+    .acceso-enlaces { align-items: flex-start; }
+}

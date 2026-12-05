@@ -1,0 +1,225 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Documentación API REST · UbicaUAGRM{% endblock %}
+{% block extra_head %}
+<style>
+.api-wrap {
+    max-width: 1080px;
+    margin: 26px auto 48px;
+    padding: 0 20px;
+    display: grid;
+    gap: 18px;
+}
+.api-hero {
+    position: relative;
+    overflow: hidden;
+    padding: 26px 28px;
+    border-radius: var(--radio);
+    background: var(--grad-hero);
+    color: #ffffff;
+    border: 1px solid rgba(215, 183, 107, 0.4);
+    box-shadow: var(--sombra);
+}
+.api-hero::after {
+    content: "";
+    position: absolute;
+    right: 16px;
+    top: -12px;
+    width: 145px;
+    height: 185px;
+    background: url("{% static 'portal/images/uagrm-escudo-agua.png' %}") center / contain no-repeat;
+    opacity: 0.14;
+    pointer-events: none;
+}
+.api-hero > * { position: relative; z-index: 2; }
+.api-hero h1 { margin: 6px 0 8px; font-family: var(--fuente-marca); font-size: clamp(22px, 3vw, 30px); color: #ffffff; }
+.api-hero p { margin: 0 0 16px; max-width: 720px; color: rgba(235, 241, 252, 0.9); line-height: 1.5; }
+.api-hero-kicker {
+    display: inline-flex;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(215, 183, 107, 0.45);
+    color: #f6e3ae;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.api-hero .btn:not(.btn--primario) {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+}
+.api-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background: var(--color-superficie);
+}
+.api-filtros { display: flex; flex-wrap: wrap; gap: 6px; }
+.api-filtros button {
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--color-borde);
+    border-radius: 999px;
+    background: var(--color-superficie-2);
+    color: var(--color-texto-suave);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.api-filtros button.is-active {
+    background: var(--grad-primario);
+    border-color: rgba(215, 183, 107, 0.55);
+    color: #ffffff;
+}
+.api-buscar { min-width: 240px; padding: 7px 11px; }
+.api-card {
+    padding: 16px 18px;
+    border-left: 4px solid var(--color-acento);
+    display: grid;
+    gap: 10px;
+}
+.api-card[hidden] { display: none !important; }
+.api-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.api-ruta {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--color-texto-titulo);
+}
+.api-metodo {
+    padding: 3px 10px;
+    text-transform: uppercase;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+}
+.api-metodo-post { background: var(--color-acento-suave); color: var(--color-error); }
+.api-preview {
+    margin: 0;
+    padding: 12px;
+    max-height: 220px;
+    overflow: auto;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-sm);
+    background: var(--color-superficie-2);
+    color: var(--color-texto);
+    font-size: 12px;
+    line-height: 1.45;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="api-wrap">
+    <div class="api-hero">
+        <span class="api-hero-kicker">OpenAPI {{ esquema.openapi }} · WGS84 (EPSG:4326) · REST / GeoJSON</span>
+        <h1>{{ esquema.info.title }}</h1>
+        <p>{{ esquema.info.description }}</p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a class="btn btn--primario btn--sm" href="{% url 'api_schema' %}" target="_blank" rel="noopener">Descargar OpenAPI 3.0 JSON</a>
+            <a class="btn btn--sm" href="{% url 'visor' %}">Abrir Visor SIG</a>
+            <a class="btn btn--sm" href="{% url 'home' %}">Portal ciudadano</a>
+        </div>
+    </div>
+
+    <div class="api-toolbar">
+        <div class="api-filtros" id="api-tags">
+            <button type="button" class="is-active" data-tag="">Todas</button>
+        </div>
+        <input id="api-filtro-txt" class="campo api-buscar" type="search" placeholder="Filtrar ruta o descripción…">
+    </div>
+
+    <div id="api-lista" style="display: grid; gap: 12px;">
+        {% for ruta, metodos in esquema.paths.items %}
+            {% for metodo, info in metodos.items %}
+                <article class="tarjeta api-card"
+                         data-tag="{{ info.tags.0|default:'General' }}"
+                         data-texto="{{ ruta }} {{ info.summary }} {{ info.tags.0 }}">
+                    <div class="api-card-head">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span class="pill api-metodo {% if metodo == 'post' %}api-metodo-post{% else %}pill--publicado{% endif %}">{{ metodo }}</span>
+                            <code class="api-ruta">{{ ruta }}</code>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="pill pill--neutro" style="padding: 3px 10px;">{{ info.tags.0|default:"API" }}</span>
+                            {% if metodo == 'get' and '{' not in ruta %}
+                                <button type="button" class="btn btn--sm" data-probar-url="{{ ruta }}">Probar GET</button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <p style="margin: 0; color: var(--color-texto-suave); font-size: 13.5px;">{{ info.summary }}</p>
+                    <pre class="api-preview" hidden></pre>
+                </article>
+            {% endfor %}
+        {% endfor %}
+    </div>
+</section>
+
+<script>
+(function () {
+    var tagActual = "";
+    var filtroTxt = document.getElementById("api-filtro-txt");
+    var cards = Array.from(document.querySelectorAll(".api-card"));
+    var tagsBar = document.getElementById("api-tags");
+
+    var etiquetasVistas = [];
+    cards.forEach(function (c) {
+        var t = c.dataset.tag || "";
+        if (t && etiquetasVistas.indexOf(t) === -1) etiquetasVistas.push(t);
+    });
+    etiquetasVistas.forEach(function (tag) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.tag = tag;
+        btn.textContent = tag;
+        tagsBar.appendChild(btn);
+    });
+
+    function aplicarFiltros() {
+        var q = (filtroTxt.value || "").trim().toLowerCase();
+        cards.forEach(function (card) {
+            var matchTag = !tagActual || card.dataset.tag === tagActual;
+            var matchTxt = !q || card.dataset.texto.toLowerCase().indexOf(q) !== -1;
+            card.hidden = !(matchTag && matchTxt);
+        });
+    }
+
+    tagsBar.querySelectorAll("button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            tagActual = btn.dataset.tag || "";
+            tagsBar.querySelectorAll("button").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
+            aplicarFiltros();
+        });
+    });
+    if (filtroTxt) filtroTxt.addEventListener("input", aplicarFiltros);
+
+    document.querySelectorAll("[data-probar-url]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var card = btn.closest(".api-card");
+            var pre = card.querySelector(".api-preview");
+            if (!pre.hidden) { pre.hidden = true; return; }
+            pre.hidden = false;
+            pre.textContent = "Consultando " + btn.dataset.probarUrl + " …";
+            fetch(btn.dataset.probarUrl)
+                .then(function (r) { return r.json(); })
+                .then(function (json) { pre.textContent = JSON.stringify(json, null, 2); })
+                .catch(function () { pre.textContent = "No se pudo consultar este endpoint."; });
+        });
+    });
+}());
+</script>
+{% endblock %}

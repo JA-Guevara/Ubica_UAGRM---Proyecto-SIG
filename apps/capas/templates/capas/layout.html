@@ -1,0 +1,436 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Layout de impresión · UbicaUAGRM{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="{% static 'capas/visor.css' %}">
+<style>
+.layout-acciones {
+    max-width: 1180px;
+    margin: 16px auto;
+    padding: 12px 16px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    background: var(--color-superficie);
+    box-shadow: var(--sombra-suave);
+}
+.plano-hoja {
+    max-width: 1180px;
+    margin: 0 auto 36px;
+    padding: 20px;
+    border: 2px solid var(--color-acento);
+    border-radius: var(--radio);
+    background: var(--color-superficie);
+    box-shadow: var(--sombra);
+    display: grid;
+    gap: 16px;
+}
+.plano-cabecera {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 18px;
+    border-radius: var(--radio-sm);
+    background: var(--grad-cabecera);
+    color: #ffffff;
+    border-bottom: 3px solid var(--color-oro);
+}
+.plano-cabecera::after {
+    content: "";
+    position: absolute;
+    right: 190px;
+    top: -12px;
+    width: 115px;
+    height: 145px;
+    background: url("{% static 'portal/images/uagrm-escudo-agua.png' %}") center / contain no-repeat;
+    opacity: 0.14;
+    pointer-events: none;
+}
+.plano-cabecera > * { position: relative; z-index: 2; }
+.plano-cabecera-marca { display: flex; align-items: center; gap: 12px; }
+.plano-cabecera-marca img { width: 48px; height: 48px; object-fit: contain; }
+.plano-cabecera h1 { margin: 0; font-size: 20px; color: #ffffff; font-family: var(--fuente-marca); }
+.plano-cabecera small { color: #f6e3ae; font-size: 12px; }
+.plano-meta { text-align: right; font-size: 12.5px; color: rgba(255, 255, 255, 0.92); line-height: 1.5; }
+
+.plano-cuerpo {
+    display: grid;
+    grid-template-columns: 1fr 345px;
+    gap: 16px;
+}
+.plano-cajetin .tabla-atributos th,
+.plano-cajetin .tabla-atributos td {
+    white-space: normal;
+    word-break: break-word;
+    padding: 5px 6px;
+}
+.plano-mapa-marco {
+    position: relative;
+    border: 1.5px solid var(--color-marca);
+    border-radius: var(--radio-sm);
+    padding: 24px 28px;
+    background: var(--color-superficie-2);
+}
+.plano-mapa { height: 480px; border: 1px solid var(--color-borde); background: var(--color-superficie-2) !important; }
+.grilla-lat { position: absolute; font-size: 11px; color: var(--color-texto-suave); font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
+.grilla-top { top: 5px; left: 28px; right: 28px; display: flex; justify-content: space-between; }
+.grilla-bottom { bottom: 5px; left: 28px; right: 28px; display: flex; justify-content: space-between; }
+.norte-rosa {
+    position: absolute;
+    top: 34px;
+    right: 38px;
+    z-index: 500;
+    padding: 6px 10px;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-sm);
+    background: var(--color-superficie);
+    color: var(--color-texto-titulo);
+    font-weight: 800;
+    text-align: center;
+    box-shadow: var(--sombra-suave);
+}
+.plano-cajetin {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.plano-cajetin-bloque {
+    border: 1px solid var(--color-borde);
+    border-top: 3px solid var(--color-acento);
+    border-radius: var(--radio-sm);
+    padding: 11px;
+    background: var(--color-superficie-2);
+    font-size: 12px;
+}
+.plano-cajetin-bloque h2 { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--color-texto-titulo); text-transform: uppercase; letter-spacing: 0.04em; }
+.swatch-campus {
+    background: rgba(20, 53, 96, 0.14);
+    border: 2px dashed #8f1629 !important;
+}
+.swatch-oficinas {
+    border-radius: 50% !important;
+    background: #8f1629;
+    border: 2px solid #d7b76b !important;
+}
+
+@media print {
+    :root, [data-theme="dark"] {
+        --color-fondo: #ffffff;
+        --color-superficie: #ffffff;
+        --color-superficie-2: #f8f9fc;
+        --color-superficie-elevada: #ffffff;
+        --color-borde: #cfd6e4;
+        --color-texto: #111827;
+        --color-texto-titulo: #0b1c38;
+        --color-texto-suave: #4b5563;
+        --color-marca: #0b1c38;
+        --color-acento: #7a1220;
+    }
+    .encabezado, .layout-acciones, .site-footer { display: none !important; }
+    .mapa-modo-calles .leaflet-tile-pane { filter: none !important; }
+    body { background: #ffffff; color: #111827; }
+    .plano-hoja { border-width: 1.5px; margin: 0; max-width: none; box-shadow: none; padding: 12px; }
+    .plano-cabecera { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .plano-mapa { height: 420px; }
+    @page { size: landscape; margin: 10mm; }
+}
+@media (max-width: 860px) {
+    .plano-cuerpo { grid-template-columns: 1fr; }
+    .plano-cabecera { flex-direction: column; align-items: flex-start; }
+    .plano-meta { text-align: left; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="layout-acciones no-print">
+    <div class="fila-inline">
+        <a class="btn btn--sm" href="{% url 'visor' %}">← Volver al visor SIG</a>
+        <label class="fila-inline">Título: <input id="in-titulo" class="campo campo-inline" value="{{ titulo }}"></label>
+        <label class="fila-inline">Autores: <input id="in-autores" class="campo campo-inline" value="{{ autores }}"></label>
+    </div>
+    <div class="fila-inline">
+        <div class="selector-mapa" aria-label="Encuadre de sede">
+            <button type="button" data-encuadre="todas" class="is-active">Todas</button>
+            <button type="button" data-encuadre="CAMPUS">Campus</button>
+        </div>
+        <label class="campo-check"><input type="checkbox" id="chk-resaltar-campus" checked> Resaltar Universidad (UAGRM)</label>
+        <label class="campo-check"><input type="checkbox" id="chk-etiquetas-oficinas" checked> Etiquetas de oficinas</label>
+        <div class="selector-mapa" aria-label="Mapa base del plano">
+            <button type="button" data-layout-base="calles" class="is-active">Calles</button>
+            <button type="button" data-layout-base="satelite">Satélite</button>
+        </div>
+        <button type="button" class="btn btn--primario" id="btn-imprimir-pdf">Exportar / Imprimir PDF</button>
+    </div>
+</div>
+
+<article class="plano-hoja" id="plano-impresion" data-bbox="{{ bbox }}">
+    <header class="plano-cabecera">
+        <div class="plano-cabecera-marca">
+            <img src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="Escudo UAGRM">
+            <div>
+                <h1 id="out-titulo">{{ titulo }}</h1>
+                <small>Universidad Autónoma Gabriel René Moreno · Sistema de Referencia: WGS84 (EPSG:4326)</small>
+            </div>
+        </div>
+        <div class="plano-meta">
+            <strong>Fecha:</strong> {{ fecha|date:"d/m/Y" }}<br>
+            <strong>Autores:</strong> <span id="out-autores">{{ autores }}</span>
+        </div>
+    </header>
+
+    <div class="plano-cuerpo">
+        <div class="plano-mapa-marco">
+            <div class="grilla-lat grilla-top" id="grilla-norte"><span>—</span><span>—</span></div>
+            <div class="norte-rosa" aria-label="Norte cartográfico">N<br>↑</div>
+            <div id="layout-mapa" class="plano-mapa mapa-modo-calles"></div>
+            <div class="grilla-lat grilla-bottom" id="grilla-sur"><span>—</span><span>—</span></div>
+        </div>
+
+        <aside class="plano-cajetin">
+            <div class="plano-cajetin-bloque">
+                <h2>Leyenda destacada</h2>
+                <div class="leyenda-fila" style="margin-bottom: 4px;">
+                    <span class="capa-swatch swatch-campus"></span>
+                    <span><strong>Universidad UAGRM · Perímetro predial</strong></span>
+                </div>
+                <div class="leyenda-fila" style="margin-bottom: 6px;">
+                    <span class="capa-swatch swatch-oficinas"></span>
+                    <span><strong>Oficinas destacadas (Vicerrectorado)</strong></span>
+                </div>
+                {% for capa in capas_activas %}
+                    <div class="leyenda-fila">
+                        <span class="capa-swatch" style="background: {{ capa.simbologia.color|default:'var(--color-marca)' }}"></span>
+                        <span>{{ capa.nombre }} ({{ capa.total }})</span>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="plano-cajetin-bloque">
+                <h2>Tabla de infraestructura</h2>
+                <table class="tabla-atributos">
+                    <thead><tr><th>Capa</th><th>Cant.</th><th>Medida</th></tr></thead>
+                    <tbody>
+                        {% for fila in infraestructura %}
+                            <tr>
+                                <td>{{ fila.capa }}</td>
+                                <td>{{ fila.cantidad }}</td>
+                                <td>{{ fila.medida }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </aside>
+    </div>
+</article>
+
+{{ capas_activas|json_script:"layout-capas-data" }}
+{{ campus_uagrm_geojson|json_script:"layout-campus-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+    var mapaEl = document.getElementById("layout-mapa");
+    if (!mapaEl || !window.L) return;
+    var mapasBase = JSON.parse(document.getElementById("mapas-base").textContent || "{}");
+    var capas = JSON.parse(document.getElementById("layout-capas-data").textContent || "[]");
+    var campusData = JSON.parse(document.getElementById("layout-campus-data").textContent || '{"type":"FeatureCollection","features":[]}');
+    var cfgCalles = mapasBase.calles || {};
+    var cfgSat = mapasBase.satelite || cfgCalles;
+    var mapa = window.L.map(mapaEl, { zoomControl: false }).setView([-17.78, -63.185], 16);
+    var tileCalles = cfgCalles.url ? window.L.tileLayer(cfgCalles.url, { maxZoom: Number(cfgCalles.zoom_max) || 19, attribution: cfgCalles.atribucion || "" }).addTo(mapa) : null;
+    var tileSat = cfgSat.url ? window.L.tileLayer(cfgSat.url, { maxZoom: Number(cfgSat.zoom_max) || 19, attribution: cfgSat.atribucion || "" }) : null;
+    var baseActiva = tileCalles;
+
+    window.L.control.scale({ imperial: false, metric: true }).addTo(mapa);
+
+    document.querySelectorAll("[data-layout-base]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var k = btn.dataset.layoutBase;
+            document.querySelectorAll("[data-layout-base]").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
+            mapaEl.classList.toggle("mapa-modo-calles", k !== "satelite");
+            if (baseActiva) mapa.removeLayer(baseActiva);
+            baseActiva = k === "satelite" ? tileSat : tileCalles;
+            if (baseActiva) baseActiva.addTo(mapa);
+        });
+    });
+
+    function actualizarGrilla() {
+        var b = mapa.getBounds();
+        var top = document.getElementById("grilla-norte");
+        var bot = document.getElementById("grilla-sur");
+        if (top && bot) {
+            top.children[0].textContent = b.getNorth().toFixed(5) + "°, " + b.getWest().toFixed(5) + "°";
+            top.children[1].textContent = b.getNorth().toFixed(5) + "°, " + b.getEast().toFixed(5) + "°";
+            bot.children[0].textContent = b.getSouth().toFixed(5) + "°, " + b.getWest().toFixed(5) + "°";
+            bot.children[1].textContent = b.getSouth().toFixed(5) + "°, " + b.getEast().toFixed(5) + "°";
+        }
+    }
+    mapa.on("moveend zoomend", actualizarGrilla);
+    mapa.whenReady(actualizarGrilla);
+
+    var capaCampus = window.L.geoJSON(campusData, {
+        style: {
+            color: "#b91c34",
+            weight: 3.2,
+            dashArray: "8 5",
+            fillColor: "#1d4ed8",
+            fillOpacity: 0.14,
+        },
+        onEachFeature: function (f, lyr) {
+            if (f.properties && f.properties.nombre) {
+                lyr.bindTooltip(f.properties.nombre, {
+                    permanent: false,
+                    sticky: true,
+                    className: "etiqueta-campus-sig",
+                });
+            }
+        }
+    }).addTo(mapa);
+
+    var capaOficinasGrupo = null;
+    var etiquetasOficinas = [];
+
+    // Ordenar capas para que polígonos/vías queden abajo y sys:ambientes (oficinas) destaque encima
+    var ordenadas = capas.slice().sort(function (a, b) {
+        var pa = a.key === "sys:ambientes" ? 99 : (a.tipo_geometria === "Point" ? 50 : 10);
+        var pb = b.key === "sys:ambientes" ? 99 : (b.tipo_geometria === "Point" ? 50 : 10);
+        return pa - pb;
+    });
+
+    var promesas = ordenadas.map(function (c) {
+        return fetch("/api/sig/capas/" + encodeURIComponent(c.key) + "/geojson/")
+            .then(function (r) { return r.json(); })
+            .then(function (fc) {
+                var color = (c.simbologia && c.simbologia.color) || "#1F6FEB";
+                var esOficinas = c.key === "sys:ambientes";
+                var esEdificios = c.key === "sys:edificios";
+
+                if (esOficinas) {
+                    var grupoOf = window.L.featureGroup();
+                    var direcciones = ["top", "right", "bottom", "left"];
+                    (fc.features || []).forEach(function (f, idx) {
+                        if (!f.geometry || f.geometry.type !== "Point") return;
+                        var coords = f.geometry.coordinates;
+                        var ll = [coords[1], coords[0]];
+                        var pinColor = (f.properties && f.properties.color) || "#8f1629";
+                        window.L.circleMarker(ll, {
+                            radius: 13,
+                            color: "#d7b76b",
+                            weight: 1.5,
+                            fillColor: "#8f1629",
+                            fillOpacity: 0.24,
+                        }).addTo(grupoOf);
+                        var pin = window.L.circleMarker(ll, {
+                            radius: 7.5,
+                            color: "#ffffff",
+                            weight: 2.5,
+                            fillColor: pinColor,
+                            fillOpacity: 1,
+                        }).addTo(grupoOf);
+                        var sigla = f.properties && f.properties.sigla;
+                        var rawNom = (f.properties && (f.properties.nombre || f.properties.codigo)) || "";
+                        var etiqueta = sigla || (rawNom.length > 14 ? rawNom.slice(0, 12) + "…" : rawNom);
+                        if (etiqueta) {
+                            pin.bindTooltip(etiqueta, {
+                                permanent: true,
+                                direction: direcciones[idx % direcciones.length],
+                                offset: [0, 0],
+                                className: "etiqueta-oficina-sig",
+                            });
+                            etiquetasOficinas.push(pin);
+                        }
+                    });
+                    grupoOf.addTo(mapa);
+                    capaOficinasGrupo = grupoOf;
+                    return grupoOf;
+                }
+
+                return window.L.geoJSON(fc, {
+                    pointToLayer: function (f, ll) {
+                        return window.L.circleMarker(ll, {
+                            radius: 5,
+                            fillColor: (f.properties && f.properties.color) || color,
+                            color: "#ffffff",
+                            weight: 1.5,
+                            fillOpacity: 0.92,
+                        });
+                    },
+                    style: function () {
+                        if (esEdificios) {
+                            return { color: "#143560", fillColor: "#1f4e8c", weight: 2.2, fillOpacity: 0.34 };
+                        }
+                        return { color: color, fillColor: color, weight: 2, fillOpacity: 0.24 };
+                    }
+                }).addTo(mapa);
+            });
+    });
+
+    var grupoGlobal = null;
+    Promise.all(promesas).then(function (grupos) {
+        if (capaOficinasGrupo && capaOficinasGrupo.bringToFront) capaOficinasGrupo.bringToFront();
+        var all = grupos.concat([capaCampus]);
+        grupoGlobal = window.L.featureGroup(all);
+        if (grupoGlobal.getBounds().isValid()) {
+            mapa.fitBounds(grupoGlobal.getBounds(), {
+                paddingTopLeft: [64, 40],
+                paddingBottomRight: [64, 40],
+                maxZoom: 17,
+            });
+        }
+        actualizarGrilla();
+    });
+
+    document.querySelectorAll("[data-encuadre]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.querySelectorAll("[data-encuadre]").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
+            var modo = btn.dataset.encuadre;
+            if (modo === "CAMPUS") {
+                capaCampus.eachLayer(function (lyr) {
+                    if (lyr.feature && lyr.feature.properties && lyr.feature.properties.codigo === "CAMPUS") {
+                        mapa.fitBounds(lyr.getBounds(), { padding: [36, 36], maxZoom: 18 });
+                    }
+                });
+            } else if (grupoGlobal && grupoGlobal.getBounds().isValid()) {
+                mapa.fitBounds(grupoGlobal.getBounds(), { padding: [48, 40], maxZoom: 17 });
+            }
+        });
+    });
+
+    document.getElementById("chk-resaltar-campus").addEventListener("change", function () {
+        if (this.checked) capaCampus.addTo(mapa);
+        else mapa.removeLayer(capaCampus);
+    });
+
+    document.getElementById("chk-etiquetas-oficinas").addEventListener("change", function () {
+        var visible = this.checked;
+        etiquetasOficinas.forEach(function (pin) {
+            if (visible) pin.openTooltip();
+            else pin.closeTooltip();
+        });
+    });
+
+    document.getElementById("in-titulo").addEventListener("input", function () {
+        document.getElementById("out-titulo").textContent = this.value;
+    });
+    document.getElementById("in-autores").addEventListener("input", function () {
+        document.getElementById("out-autores").textContent = this.value;
+    });
+    document.getElementById("btn-imprimir-pdf").addEventListener("click", function () {
+        window.print();
+    });
+}());
+</script>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}No encontramos esa oficina · UbicaUAGRM{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'portal/css/ficha.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="pagina-404">
+    <section class="tarjeta tarjeta-404">
+        <h1>No encontramos esa oficina</h1>
+        <p>Puede que el enlace esté mal escrito o que la oficina ya no esté publicada.</p>
+        <a class="btn btn--primario" href="{% url 'home' %}">Volver al mapa</a>
+    </section>
+</div>
+{% endblock %}

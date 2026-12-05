@@ -1,4 +1,7 @@
 """python manage.py verificar — revisa que la configuración esté lista, paso a paso."""
+import urllib.request
+from urllib.parse import urlparse
+
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import connection
@@ -7,7 +10,7 @@ from config.env import ENV_FILE
 
 
 class Command(BaseCommand):
-    help = 'Revisa .env, GDAL/GEOS, la conexión a la base y PostGIS.'
+    help = 'Revisa .env, GDAL/GEOS, la conexión a la base, PostGIS y mapas base.'
 
     def ok(self, texto):
         self.stdout.write(self.style.SUCCESS(f'  [OK]  {texto}'))
@@ -65,6 +68,38 @@ class Command(BaseCommand):
                 ayuda = ('Revisa que DB_HOST esté bien escrito. Si lo está, la conexión directa de Supabase usa IPv6 y tu red puede no tenerlo: '
                          'usa el "Session pooler" (ver comentario en .env).')
             self.falla(f'No se pudo conectar a la base: {texto}', ayuda)
+
+        # 5. Mapas base (servicios externos)
+        self.stdout.write('  Mapas base (servicios externos):')
+        for clave, cfg in getattr(settings, 'MAPAS_BASE', {}).items():
+            url_plantilla = cfg.get('url', '')
+            url_tesela = (
+                url_plantilla
+                .replace('{s}', 'a')
+                .replace('{z}', '0')
+                .replace('{x}', '0')
+                .replace('{y}', '0')
+            )
+            dominio = urlparse(url_tesela).netloc or url_plantilla
+            etiqueta = f"{cfg.get('nombre', clave)} ({cfg.get('atribucion', '')}) · {dominio}"
+            try:
+                peticion = urllib.request.Request(
+                    url_tesela,
+                    headers={'User-Agent': 'UbicaUAGRM'},
+                )
+                with urllib.request.urlopen(peticion, timeout=5) as respuesta:
+                    if respuesta.status == 200:
+                        self.ok(etiqueta)
+                    else:
+                        self.falla(
+                            f'{etiqueta} respondió HTTP {respuesta.status}',
+                            'Revisa la conexión a internet o la variable MAPA_BASE_* en .env',
+                        )
+            except Exception as exc:  # noqa: BLE001
+                self.falla(
+                    f'{etiqueta} sin respuesta ({exc})',
+                    'Revisa la conexión a internet o la variable MAPA_BASE_* en .env',
+                )
 
         self.stdout.write('')
         if self.errores:

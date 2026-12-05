@@ -28,6 +28,9 @@ class PanelTests(TestCase):
         for clave in claves:
             if clave in self.datos:
                 return self.datos[clave]
+            for grupo_datos in self.datos.values():
+                if isinstance(grupo_datos, dict) and clave in grupo_datos:
+                    return grupo_datos[clave]
         self.fail(f"crear_datos_prueba() no devolvió ninguna de estas claves: {claves}")
 
     def _iniciar_como(self, usuario):

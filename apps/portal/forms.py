@@ -1,8 +1,9 @@
 from django import forms
 from django.contrib.auth.backends import AllowAllUsersModelBackend
 from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.gis.geos import Point
 
-from .models import Ambiente
+from apps.geodatos.models import Ambiente, Edificio, TipoAmbiente, Unidad
 
 
 class AccesoForm(AuthenticationForm):
@@ -36,23 +37,31 @@ class AccesoForm(AuthenticationForm):
 
 class AmbienteForm(forms.ModelForm):
     tipo_ambiente = forms.ModelChoiceField(
-        queryset=Ambiente._meta.get_field("tipo_ambiente").remote_field.model.objects.all(),
+        queryset=TipoAmbiente.objects.all(),
         to_field_name="codigo",
     )
     unidad = forms.ModelChoiceField(
-        queryset=Ambiente._meta.get_field("unidad").remote_field.model.objects.all(),
+        queryset=Unidad.objects.all(),
         to_field_name="codigo",
         required=False,
     )
     edificio = forms.ModelChoiceField(
-        queryset=Ambiente._meta.get_field("edificio").remote_field.model.objects.all(),
+        queryset=Edificio.objects.all(),
         to_field_name="codigo",
         required=False,
     )
     alias = forms.CharField(required=False)
     servicios = forms.CharField(required=False)
-    lat = forms.DecimalField(max_digits=9, decimal_places=6)
-    lon = forms.DecimalField(max_digits=9, decimal_places=6)
+    lat = forms.FloatField(
+        min_value=-90,
+        max_value=90,
+        widget=forms.NumberInput(attrs={"step": "any"}),
+    )
+    lon = forms.FloatField(
+        min_value=-180,
+        max_value=180,
+        widget=forms.NumberInput(attrs={"step": "any"}),
+    )
 
     class Meta:
         model = Ambiente
@@ -74,3 +83,30 @@ class AmbienteForm(forms.ModelForm):
             "lat",
             "lon",
         ]
+        widgets = {
+            "telefono": forms.TextInput(attrs={"placeholder": "Ej.: 3-336-5533 int. 120"}),
+            "referencia": forms.TextInput(
+                attrs={"placeholder": "Ej.: Subiendo la escalera, segunda puerta a la izquierda"}
+            ),
+            "verificado_en": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        lat = cleaned_data.get("lat")
+        lon = cleaned_data.get("lon")
+        if lat is not None and lon is not None:
+            self.instance.geom = Point(float(lon), float(lat), srid=4326)
+
+        alias = cleaned_data.get("alias")
+        if isinstance(alias, str):
+            cleaned_data["alias"] = [
+                valor.strip() for valor in alias.split(";") if valor.strip()
+            ]
+
+        servicios = cleaned_data.get("servicios")
+        if isinstance(servicios, str):
+            cleaned_data["servicios"] = [
+                valor.strip() for valor in servicios.split(";") if valor.strip()
+            ]
+        return cleaned_data

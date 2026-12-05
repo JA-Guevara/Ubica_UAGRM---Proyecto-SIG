@@ -1,0 +1,72 @@
+[
+  {
+    "codigo": "VICE-RECTORADO",
+    "nombre": "Vicerrectorado",
+    "sigla": "VR",
+    "tipo": "autoridad",
+    "padre": null
+  },
+  {
+    "codigo": "VICE-DICAA",
+    "nombre": "Dirección de Calidad Académica y Acreditación",
+    "sigla": "DICAA",
+    "tipo": "direccion",
+    "padre": "VICE-RECTORADO"
+  },
+  {
+    "codigo": "VICE-DICAA-ESC",
+    "nombre": "Escalafón Docente",
+    "sigla": "ESC",
+    "tipo": "departamento",
+    "padre": "VICE-DICAA"
+  },
+  {
+    "codigo": "VICE-DICAA-AE",
+    "nombre": "Admisión Estudiantil",
+    "sigla": "AE",
+    "tipo": "departamento",
+    "padre": "VICE-DICAA"
+  },
+  {
+    "codigo": "VICE-DICAA-REG",
+    "nombre": "Registro y Trámites",
+    "sigla": "REG",
+    "tipo": "departamento",
+    "padre": "VICE-DICAA"
+  },
+  {
+    "codigo": "VICE-DICAA-TIT",
+    "nombre": "Títulos",
+    "sigla": "TIT",
+    "tipo": "departamento",
+    "padre": "VICE-DICAA"
+  },
+  {
+    "codigo": "VICE-DEDTE",
+    "nombre": "Educación a Distancia y Tecnología Educativa",
+    "sigla": "DEDTE",
+    "tipo": "direccion",
+    "padre": "VICE-RECTORADO"
+  },
+  {
+    "codigo": "VICE-DUBS",
+    "nombre": "Dirección Universitaria de Bienestar Social",
+    "sigla": "DUBS",
+    "tipo": "direccion",
+    "padre": "VICE-RECTORADO"
+  },
+  {
+    "codigo": "VICE-DGP",
+    "nombre": "Dirección General de Posgrado",
+    "sigla": "DGP",
+    "tipo": "direccion",
+    "padre": "VICE-RECTORADO"
+  },
+  {
+    "codigo": "VICE-OV",
+    "nombre": "Orientación Vocacional",
+    "sigla": "OV",
+    "tipo": "direccion",
+    "padre": "VICE-RECTORADO"
+  }
+]

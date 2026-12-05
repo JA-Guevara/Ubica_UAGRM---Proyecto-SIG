@@ -30,7 +30,7 @@ def crear_datos_prueba():
         (-63.1906570, -17.7786697),
     ), srid=4326), srid=4326)
     m145 = Edificio.objects.create(
-        codigo='M145', nombre='Modulo 145', sede=sede, uso='academico',
+        codigo='M145', nombre='Modulo 145', alias=['Pabellón 145'], sede=sede, uso='academico',
         pisos=1, ascensor=False, geom=m145_geom, area_m2='579.9', grupo=grupo5,
     )
 
@@ -46,7 +46,7 @@ def crear_datos_prueba():
         (-63.1904669, -17.7773348),
     ), srid=4326), srid=4326)
     rtt = Edificio.objects.create(
-        codigo='CAMPUS-RTT', nombre='Edificio Campus RTT', sede=sede,
+        codigo='CAMPUS-RTT', nombre='Edificio Campus RTT', alias=['Registros y trámites'], sede=sede,
         uso='administrativo', pisos=1, ascensor=False, geom=rtt_geom,
         area_m2='706.4', grupo=grupo5,
     )
@@ -77,15 +77,16 @@ def crear_datos_prueba():
 
     ambientes = {}
     ambientes['CAMPUS-RTT-TIT'] = Ambiente.objects.create(
-        codigo='CAMPUS-RTT-TIT', nombre='Títulos', tipo_ambiente=oficina,
+        codigo='CAMPUS-RTT-TIT', nombre='Dpto. de Títulos', alias=['Títulos'], tipo_ambiente=oficina,
         unidad=unidades['VICE-DICAA-TIT'], edificio=rtt, sede=sede, piso=0,
         publicado=True, geom=Point(-63.190317, -17.777439, srid=4326),
         servicios=['Requisitos', 'Apostilla', 'Seguimiento de títulos'],
         horario='08:30 a 18:30', grupo=grupo5,
     )
     ambientes['M145-AE-OF'] = Ambiente.objects.create(
-        codigo='M145-AE-OF', nombre='Admisión Estudiantil', tipo_ambiente=oficina,
+        codigo='M145-AE-OF', nombre='Admisión Estudiantil', alias=['Admisión estudiantil'], tipo_ambiente=oficina,
         unidad=unidades['VICE-DICAA-AE'], edificio=m145, sede=sede, piso=0,
+        servicios=['Inscripción PSA/CUP'],
         publicado=True, geom=Point(-63.190423, -17.778731, srid=4326), grupo=grupo5,
     )
     ambientes['CAMPUS-RTT-REG'] = Ambiente.objects.create(
@@ -120,10 +121,15 @@ def crear_datos_prueba():
     PerfilUsuario.objects.create(usuario=usuarios['editor_vice'], grupo=grupo5)
     PerfilUsuario.objects.create(usuario=usuarios['editor_otro'], grupo=grupo4)
 
-    permisos = Permission.objects.filter(
+    permisos_vista = Permission.objects.filter(
         content_type__app_label='geodatos',
-        codename__in=['view_ambiente', 'change_ambiente', 'publicar_ambiente'],
+        codename__startswith='view_',
     )
+    permisos_edicion = Permission.objects.filter(
+        content_type__app_label='geodatos',
+        codename__in=['change_ambiente', 'publicar_ambiente'],
+    )
+    permisos = permisos_vista | permisos_edicion
     usuarios['editor_vice'].user_permissions.add(*permisos)
     usuarios['editor_otro'].user_permissions.add(*permisos)
 

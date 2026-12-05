@@ -1,0 +1,72 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Editar oficina · UbicaUAGRM{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'portal/css/panel.css' %}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+{% block encabezado %}
+<header class="encabezado panel-encabezado">
+    <a class="brand" href="{% url 'panel' %}">
+        <img class="brand-seal" src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="">
+        <span class="marca"><strong>UbicaUAGRM</strong><small>Universidad Autónoma Gabriel René Moreno</small></span>
+    </a>
+    <nav class="nav panel-nav">
+        <a class="nav-link" href="{% url 'home' %}">Mapa público</a>
+        <a class="nav-link" href="{% url 'visor' %}">Visor SIG</a>
+        <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
+        <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar tema">☼</button>
+        <span class="panel-usuario"><strong>{{ user.username }}</strong><small>{% if user.is_superuser %}Administrador{% else %}Editor{% endif %}</small></span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn--sm" type="submit">Cerrar sesión</button></form>
+    </nav>
+</header>
+{% endblock %}
+{% block content %}
+<section class="editar-layout">
+    <div class="editar-migas"><a href="{% url 'panel' %}">Oficinas</a> › {{ ambiente.nombre }}</div>
+    <div class="editar-titulo">
+        <h1>Editar oficina</h1>
+        <p><code>{{ ambiente.codigo }}</code> · {% if ambiente.publicado %}Publicada{% else %}Borrador{% endif %}</p>
+    </div>
+    {% if form.errors %}
+        <div class="alerta alerta--error" role="alert">Revisa los campos marcados.</div>
+    {% endif %}
+    <form method="post" class="editar-formulario">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alerta alerta--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="editar-campos">
+            {% for field in form %}
+                {% if field.name != 'lat' and field.name != 'lon' %}
+                    <div class="editar-campo{% if field.name == 'nombre' or field.name == 'descripcion' %} editar-campo-ancho{% endif %}">
+                        <label for="{{ field.id_for_label }}">
+                            {% if field.name == 'servicios' %}Servicios{% elif field.name == 'referencia' %}Cómo llegar{% elif field.name == 'verificado_en' %}Verificado en campo{% elif field.name == 'publicado' %}Publicación{% else %}{{ field.label|capfirst }}{% endif %}
+                        </label>
+                        {{ field }}
+                        {% if field.name == 'piso' %}<small>Piso: 0 = planta baja. Este edificio tiene <span data-pisos>{{ ambiente.edificio.pisos|default:1 }}</span> piso(s).</small>{% endif %}
+                        {% if field.name == 'servicios' %}<small>Servicios: Sepáralos con punto y coma (;).</small>{% endif %}
+                        {% for error in field.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+            <div class="editar-acciones">
+                <a class="btn" href="{% url 'panel' %}">Cancelar</a>
+                <button class="btn btn--primario" type="submit">Guardar cambios</button>
+            </div>
+        </div>
+        <aside class="editar-mapa">
+            <h2>Ubicación</h2>
+            <p>Haz clic en el mapa o arrastra el punto para moverlo.</p>
+            <div id="panel-editar-mapa" class="panel-editar-mapa mapa-modo-calles"></div>
+            <div id="panel-ubicacion-alerta" class="alerta alerta--error" hidden></div>
+            <div class="editar-coordenadas">
+                <label>Latitud {{ form.lat }}<span id="panel-latitud"></span>{% for error in form.lat.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}</label>
+                <label>Longitud {{ form.lon }}<span id="panel-longitud"></span>{% for error in form.lon.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}</label>
+            </div>
+        </aside>
+    </form>
+    {{ edificios_geojson|json_script:"edificios-data" }}
+</section>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'portal/js/panel.js' %}"></script>
+{% endblock %}
