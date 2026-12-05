@@ -37,7 +37,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--gpkg', default='data/vicerrectorado/edificio_vicerrectorado.gpkg')
         parser.add_argument('--unidades', default='data/vicerrectorado/unidades.json')
-        parser.add_argument('--solo-base', action='store_true', help='Omitir entidades complementarias de muestra.')
+        parser.add_argument('--solo-base', action='store_true', help='Comportamiento por defecto: solo carga datos reales sin datos de muestra.')
+        parser.add_argument('--con-muestra', action='store_true', help='Incluye entidades de muestra para pruebas sintéticas.')
 
     def handle(self, *args, **options):
         salida = call_command(
@@ -74,11 +75,18 @@ class Command(BaseCommand):
                 amb.full_clean()
                 amb.save()
 
-            if not options['solo_base']:
+            if options['con_muestra'] and not options['solo_base']:
                 self._cargar_complementarias()
+            else:
+                self._limpiar_muestra()
 
         self.stdout.write(self.style.SUCCESS(f'Datos Vicerrectorado listos · {salida}'))
         return salida
+
+    def _limpiar_muestra(self):
+        PuntoInteres.objects.filter(codigo__in=('CAMPUS-VICE-ENT01', 'CAMPUS-RTT-EXT01')).delete()
+        Area.objects.filter(codigo__in=('CAMPUS-VICE-AV01', 'CAMPUS-RTT-PARQ01')).delete()
+        Via.objects.filter(codigo__in=('CAMPUS-V001',)).delete()
 
     def _cargar_complementarias(self):
         grupo5 = Grupo.objects.get(pk=5)

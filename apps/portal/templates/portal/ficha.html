@@ -39,7 +39,7 @@
             <h2>Datos de la oficina</h2>
             <dl>
                 <div><dt>Edificio</dt><dd>{% if ambiente.edificio %}{{ ambiente.edificio }}{% if ambiente.edificio_codigo %} <span class="nota">· {{ ambiente.edificio_codigo }}</span>{% endif %}{% else %}Sin edificio registrado{% endif %}</dd></div>
-                <div><dt>Piso</dt><dd>{{ ambiente.piso_texto }}</dd></div>
+                <div><dt>Piso</dt><dd>{{ ambiente.piso_texto }}{% if ambiente.referencia %} · {{ ambiente.referencia }}{% endif %}</dd></div>
                 <div><dt>Horario</dt><dd>{% if ambiente.horario %}{{ ambiente.horario }}{% else %}Sin horario registrado{% endif %}</dd></div>
                 <div><dt>Teléfono</dt><dd>{% if ambiente.telefono %}{{ ambiente.telefono }}{% else %}Sin teléfono registrado{% endif %}</dd></div>
                 <div><dt>Sede</dt><dd>{{ ambiente.sede|default:"Sin sede registrada" }}</dd></div>

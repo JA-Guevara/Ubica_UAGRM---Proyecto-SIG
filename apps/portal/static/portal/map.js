@@ -19,9 +19,12 @@
     let ubicacionUsuario = null;
     let modoElegirUbicacion = false;
     let ambientes = [];
+    let edificiosLista = [];
     let marcadores = new Map();
     let seleccion = null;
     let sedeActual = "";
+    let unidadActual = "";
+    let edificioActual = "";
 
     function crearEstadoError() {
         if (estadoMapa) {
@@ -269,6 +272,22 @@
             contenedorPopup.appendChild(horario);
         }
 
+        if (propiedades.telefono) {
+            const telWrap = document.createElement("small");
+            telWrap.textContent = "Tel.: ";
+            const telLink = document.createElement("a");
+            telLink.href = "tel:" + String(propiedades.telefono).replace(/\s+/g, "");
+            telLink.textContent = propiedades.telefono;
+            telLink.style.display = "inline";
+            telLink.style.height = "auto";
+            telLink.style.padding = "0";
+            telLink.style.background = "transparent";
+            telLink.style.color = "var(--color-enlace)";
+            telLink.style.boxShadow = "none";
+            telWrap.appendChild(telLink);
+            contenedorPopup.appendChild(telWrap);
+        }
+
         if (propiedades.servicios && propiedades.servicios.length) {
             const tramites = document.createElement("small");
             tramites.textContent = "Trámites: " + propiedades.servicios.join(", ");
@@ -347,12 +366,75 @@
         return boton;
     }
 
+    function crearVentanaEdificio(feature) {
+        const p = feature.properties || {};
+        const box = document.createElement("div");
+        box.className = "ventana-oficina";
+
+        const tit = document.createElement("strong");
+        tit.textContent = p.nombre || "Edificio";
+        box.appendChild(tit);
+
+        const aliasTxt = (p.alias && p.alias.length) ? (p.alias[0] + " · " + p.codigo) : p.codigo;
+        if (aliasTxt) {
+            const sub = document.createElement("span");
+            sub.textContent = aliasTxt;
+            box.appendChild(sub);
+        }
+
+        const detalles = [];
+        if (p.sede) detalles.push("Sede: " + p.sede);
+        if (p.uso) detalles.push("Uso: " + p.uso);
+        if (p.pisos !== null && p.pisos !== undefined) detalles.push("Pisos: " + (p.pisos === 0 ? "Planta baja" : p.pisos));
+        if (typeof p.area_m2 === "number") detalles.push("Área: " + p.area_m2.toLocaleString("es-BO", { maximumFractionDigits: 1 }) + " m²");
+        if (detalles.length) {
+            const info = document.createElement("small");
+            info.textContent = detalles.join(" · ");
+            box.appendChild(info);
+        }
+
+        const oficinasEd = ambientes.filter(function (a) {
+            return a.properties && a.properties.edificio && a.properties.edificio.codigo === p.codigo;
+        });
+        if (oficinasEd.length) {
+            const wrap = document.createElement("div");
+            wrap.className = "ventana-edificio-oficinas";
+            const hdr = document.createElement("small");
+            hdr.textContent = "Oficinas en este edificio (" + oficinasEd.length + "):";
+            wrap.appendChild(hdr);
+            oficinasEd.forEach(function (of) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.textContent = of.properties.nombre + " (" + of.properties.piso_texto + ")";
+                b.addEventListener("click", function () {
+                    seleccionarAmbiente(of, true);
+                });
+                wrap.appendChild(b);
+            });
+            box.appendChild(wrap);
+        }
+        return box;
+    }
+
     function ambientesVisibles() {
         return ambientes.filter(function (ambiente) {
-            if (!sedeActual) return true;
-            const sede = ambiente.properties.sede;
-            return sede && sede.codigo === sedeActual;
+            const p = ambiente.properties || {};
+            if (sedeActual && (!p.sede || p.sede.codigo !== sedeActual)) return false;
+            if (unidadActual && (!p.unidad || p.unidad.codigo !== unidadActual)) return false;
+            if (edificioActual && (!p.edificio || p.edificio.codigo !== edificioActual)) return false;
+            return true;
         });
+    }
+
+    function actualizarContadorOficinas(visibles) {
+        const el = document.getElementById("contador-oficinas-texto");
+        if (!el) return;
+        const n = visibles.length;
+        if (n === ambientes.length) {
+            el.textContent = n + " oficinas publicadas";
+        } else {
+            el.textContent = n + " de " + ambientes.length + " oficinas";
+        }
     }
 
     function renderizarMarcadores(ajustarVista) {
@@ -381,11 +463,12 @@
         if (!lista) return;
         lista.replaceChildren();
         const visibles = ambientesVisibles();
+        actualizarContadorOficinas(visibles);
 
         if (visibles.length === 0) {
             const vacio = document.createElement("div");
             vacio.className = "estado-vacio";
-            vacio.textContent = "Todavía no hay oficinas publicadas. Vuelve pronto.";
+            vacio.textContent = "No hay oficinas para los filtros seleccionados.";
             lista.appendChild(vacio);
             return;
         }
@@ -465,6 +548,85 @@
     }
 
     const navOficinas = document.getElementById("nav-oficinas");
+    const selUnidad = document.getElementById("filter-unidad");
+    const selEdificio = document.getElementById("filter-edificio");
+    const coordsEl = document.getElementById("portal-coords");
+    const fitAllBtn = document.getElementById("fit-all-map");
+
+    if (coordsEl) {
+        mapa.on("mousemove", function (ev) {
+            if (!ev || !ev.latlng) return;
+            coordsEl.textContent = "WGS84 · Lat " + ev.latlng.lat.toFixed(5) + " · Lon " + ev.latlng.lng.toFixed(5);
+        });
+    }
+
+    if (fitAllBtn) {
+        fitAllBtn.addEventListener("click", function () {
+            const g = window.L.featureGroup();
+            if (capaEdificios) g.addLayer(capaEdificios);
+            if (capaMarcadores) g.addLayer(capaMarcadores);
+            if (g.getBounds().isValid()) mapa.fitBounds(g.getBounds(), { padding: [45, 45], maxZoom: 17 });
+        });
+    }
+
+    if (selUnidad) {
+        selUnidad.addEventListener("change", function () {
+            unidadActual = selUnidad.value || "";
+            renderizarMarcadores(true);
+            renderizarLista();
+        });
+    }
+    if (selEdificio) {
+        selEdificio.addEventListener("change", function () {
+            edificioActual = selEdificio.value || "";
+            renderizarMarcadores(true);
+            renderizarLista();
+        });
+    }
+
+    function llenarFiltrosSelects() {
+        if (selUnidad) {
+            const unidadesMap = new Map();
+            ambientes.forEach(function (a) {
+                const u = a.properties && a.properties.unidad;
+                if (u && u.codigo) unidadesMap.set(u.codigo, u.sigla ? u.sigla + " · " + u.nombre : u.nombre);
+            });
+            selUnidad.replaceChildren();
+            const o0 = document.createElement("option");
+            o0.value = "";
+            o0.textContent = "Todas las unidades";
+            selUnidad.appendChild(o0);
+            Array.from(unidadesMap.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], "es"); }).forEach(function (par) {
+                const opt = document.createElement("option");
+                opt.value = par[0];
+                opt.textContent = par[1];
+                selUnidad.appendChild(opt);
+            });
+        }
+        if (selEdificio) {
+            const edMap = new Map();
+            edificiosLista.forEach(function (f) {
+                const p = f.properties || {};
+                if (p.codigo) edMap.set(p.codigo, p.nombre);
+            });
+            ambientes.forEach(function (a) {
+                const e = a.properties && a.properties.edificio;
+                if (e && e.codigo && !edMap.has(e.codigo)) edMap.set(e.codigo, e.nombre);
+            });
+            selEdificio.replaceChildren();
+            const o0 = document.createElement("option");
+            o0.value = "";
+            o0.textContent = "Todos los edificios";
+            selEdificio.appendChild(o0);
+            Array.from(edMap.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], "es"); }).forEach(function (par) {
+                const opt = document.createElement("option");
+                opt.value = par[0];
+                opt.textContent = par[1];
+                selEdificio.appendChild(opt);
+            });
+        }
+    }
+
     if (navOficinas) {
         navOficinas.addEventListener("click", function (ev) {
             ev.preventDefault();
@@ -473,6 +635,10 @@
                 if (ayuda) ayuda.hidden = true;
             }
             sedeActual = "";
+            unidadActual = "";
+            edificioActual = "";
+            if (selUnidad) selUnidad.value = "";
+            if (selEdificio) selEdificio.value = "";
             document.querySelectorAll("[data-sede]").forEach(function (b) {
                 b.classList.toggle("is-active", !b.dataset.sede);
             });
@@ -600,6 +766,8 @@
             const datosAmbientes = await respuestas[0].json();
             const datosEdificios = await respuestas[1].json();
             ambientes = datosAmbientes.features || [];
+            edificiosLista = datosEdificios.features || [];
+            llenarFiltrosSelects();
 
             if (contenedor.dataset.urlCampus) {
                 fetch(contenedor.dataset.urlCampus)
@@ -639,6 +807,7 @@
                     const alias = feature.properties.alias || [];
                     const etiqueta = alias[0] || feature.properties.nombre;
                     if (etiqueta) layer.bindTooltip(etiqueta, { sticky: true });
+                    layer.bindPopup(crearVentanaEdificio(feature));
                 },
             }).addTo(mapa);
 

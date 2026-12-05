@@ -69,6 +69,15 @@
                 {% endfor %}
             </div>
 
+            <div class="filtros-selects" aria-label="Filtrar por unidad o edificio">
+                <select id="filter-unidad" aria-label="Filtrar por unidad">
+                    <option value="">Todas las unidades</option>
+                </select>
+                <select id="filter-edificio" aria-label="Filtrar por edificio">
+                    <option value="">Todos los edificios</option>
+                </select>
+            </div>
+
             <div class="portal-movil-accesos" aria-label="Accesos rápidos">
                 <a href="{% url 'visor' %}">Visor SIG</a>
                 <a href="{% url 'api_docs' %}">API Docs</a>
@@ -81,7 +90,7 @@
         </div>
 
         <p class="contador-oficinas">
-            <span>{{ total_publicados }} oficinas publicadas</span>
+            <span id="contador-oficinas-texto">{{ total_publicados }} oficinas publicadas</span>
             <span>Ordenadas por nombre</span>
         </p>
         <div class="office-list" id="office-list" aria-live="polite">
@@ -122,6 +131,7 @@
                 <button type="button" id="zoom-out" aria-label="Alejar" title="Alejar mapa">−</button>
             </div>
             <div class="controles-zoom">
+                <button type="button" id="fit-all-map" aria-label="Ver todo" title="Ajustar vista a todas las oficinas y edificios">⤢</button>
                 <button type="button" id="locate-map" aria-label="Cerca de mí" title="Ubicación GPS o elegir punto en el mapa">◎</button>
             </div>
         </div>
@@ -134,6 +144,7 @@
             <span><i class="leyenda-campus"></i>Perímetro Campus UAGRM</span>
             <span><i class="leyenda-ubicacion"></i>Tu ubicación</span>
         </aside>
+        <div class="portal-coords" id="portal-coords" aria-live="off">WGS84 · Lat — · Lon —</div>
         <p class="fuera-vista" id="outside-view" hidden></p>
         <p class="mapa-status" id="map-status" role="alert" hidden></p>
     </section>

@@ -52,11 +52,12 @@ class MotorSigTests(TestCase):
 
         r_prop = self.client.post(
             reverse('api_sig_capa_propiedades', args=[capa_key]),
-            data=json.dumps({'nombre': 'Servicios Renovados', 'orden': 5}),
+            data=json.dumps({'nombre': 'Servicios Renovados', 'orden': 5, 'publicada': False, 'visible': False}),
             content_type='application/json',
         )
         self.assertEqual(r_prop.status_code, 200)
         self.assertEqual(r_prop.json()['capa']['nombre'], 'Servicios Renovados')
+        self.assertFalse(r_prop.json()['capa']['publicada'])
 
         r_del = self.client.post(
             reverse('api_sig_capa_eliminar', args=[capa_key]),

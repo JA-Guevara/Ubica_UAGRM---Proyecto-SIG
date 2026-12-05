@@ -202,6 +202,7 @@
                     <button type="button" data-base="satelite">Satélite</button>
                 </div>
                 <div class="visor-herramientas-rapidas">
+                    <button type="button" class="btn btn--sm" id="btn-fit-all" title="Encuadrar todas las capas cargadas">⤢ Ver todo</button>
                     <button type="button" class="btn btn--sm" id="btn-identificar">Identificar: ON</button>
                     <button type="button" class="btn btn--sm" id="btn-toggle-tabla">Tabla de atributos</button>
                     <button type="button" class="btn btn--sm" id="btn-limpiar-sel">Limpiar selección</button>
@@ -288,6 +289,10 @@
         <label class="campo-etiqueta">SRID origen (solo si importas CSV en UTM)
             <input id="imp-srid" class="campo" type="number" value="4326">
         </label>
+        <label class="campo-check">
+            <input id="imp-publicar" type="checkbox" checked>
+            Publicar inmediatamente en el Portal Global (/)
+        </label>
         <div class="fila-inline">
             <button type="submit" class="btn btn--primario">Importar</button>
             <button type="button" class="btn" id="dlg-imp-cerrar">Cancelar</button>
@@ -302,6 +307,7 @@
         <div id="dlg-ficha-body" class="ficha-detalle-lista"></div>
         <div class="fila-inline">
             <a id="dlg-ficha-enlace" class="btn btn--sm btn--primario" href="#" hidden>Abrir ficha completa →</a>
+            <a id="dlg-ficha-editar" class="btn btn--sm" href="#" hidden>Editar oficina en Panel ↗</a>
             <button type="button" class="btn btn--sm" id="dlg-ficha-cerrar">Cerrar</button>
         </div>
     </div>
@@ -314,6 +320,10 @@
         <input type="hidden" id="prop-capa-key">
         <label class="campo-etiqueta">Nombre
             <input id="prop-nombre" class="campo" type="text">
+        </label>
+        <label class="campo-check">
+            <input id="prop-publicada" type="checkbox">
+            Publicada en el Portal Global (/)
         </label>
         <label class="campo-etiqueta">Simbología
             <select id="prop-modo" class="campo">

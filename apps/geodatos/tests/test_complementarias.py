@@ -83,6 +83,11 @@ class CapasComplementariasTests(TestCase):
 
     def test_cargar_datos_vicerrectorado_limpia_typos_y_crea_complementarias(self):
         call_command('cargar_datos_vicerrectorado')
+        self.assertEqual(PuntoInteres.objects.filter(grupo_id=5).count(), 0)
+        self.assertEqual(Area.objects.filter(grupo_id=5).count(), 0)
+        self.assertEqual(Via.objects.filter(grupo_id=5).count(), 0)
+
+        call_command('cargar_datos_vicerrectorado', '--con-muestra')
         rtt = Edificio.objects.get(codigo='CAMPUS-RTT')
         museo = Edificio.objects.get(codigo='MUSEO-HIST')
         self.assertIn('registros', rtt.nombre.lower())

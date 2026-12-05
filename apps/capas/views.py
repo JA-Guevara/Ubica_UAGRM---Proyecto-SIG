@@ -387,8 +387,8 @@ def api_sig_capa_propiedades(request, capa_key):
             capa.simbologia = {**(capa.simbologia or {}), **datos['simbologia']}
         capa.full_clean()
         capa.save()
-        registrar_cambio(capa_key, capa.codigo, 'editar', usuario=request.user, nuevos={'nombre': capa.nombre, 'orden': capa.orden})
-        return _json({'capa': obtener_capa_meta(capa_key)})
+        registrar_cambio(capa_key, capa.codigo, 'editar', usuario=request.user, nuevos={'nombre': capa.nombre, 'orden': capa.orden, 'publicada': capa.publicada})
+        return _json({'capa': obtener_capa_meta(capa_key, usuario=request.user)})
     except PermissionDenied as exc:
         return _json({'error': str(exc)}, status=403)
     except (Capa.DoesNotExist, ValidationError, ValueError) as exc:

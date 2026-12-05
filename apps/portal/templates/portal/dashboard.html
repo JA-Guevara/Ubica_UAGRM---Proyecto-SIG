@@ -77,12 +77,13 @@
 
         {% if es_administrador %}
         <div class="panel-banner-admin">
-            <span><strong>Flujo SIG del Administrador:</strong> carga capas del Vicerrectorado o archivos externos → visualiza previo → pulsa <strong>Publicar</strong> para actualizar el Mapa Global (/).</span>
+            <span><strong>Estación SIG estilo ArcGIS:</strong> inspecciona capas reales, consulta atributos/buffer, edita geometrías y publica al Mapa Global (/).</span>
             <div class="panel-banner-accesos">
+                <a class="btn btn--primario btn--sm" href="{% url 'visor' %}">Estación SIG ArcGIS (/visor/) ↗</a>
                 <a class="btn btn--sm" href="?modulo=cargar" data-modulo-link="cargar">Cargar mapas</a>
                 <a class="btn btn--sm" href="?modulo=capas" data-modulo-link="capas">Gestionar capas</a>
                 <a class="btn btn--sm" href="?modulo=visualizar" data-modulo-link="visualizar">Previsualizar</a>
-                <a class="btn btn--primario btn--sm" href="{% url 'home' %}" target="_blank" rel="noopener">Abrir Mapa Global ↗</a>
+                <a class="btn btn--sm" href="{% url 'home' %}" target="_blank" rel="noopener">Mapa Global (/) ↗</a>
             </div>
         </div>
         {% endif %}
@@ -305,14 +306,14 @@
                     <article class="panel-tarjeta">
                         <h3>Capas oficiales del Vicerrectorado UAGRM</h3>
                         <p style="margin: 0 0 12px; color: var(--color-texto-suave); font-size: 13px;">
-                            Sincroniza las fuentes base del Vicerrectorado (oficinas, edificios, puntos de interés, canchas/parqueos, senderos y perímetro del Campus UAGRM de 45.52 ha) con la base PostGIS y actualiza el Portal Global.
+                            Sincroniza únicamente las fuentes reales capturadas en campo del Vicerrectorado (sin datos ficticios). Las capas complementarias vacías permanecerán ocultas hasta que subas archivos reales.
                         </p>
                         <ul style="margin: 0 0 14px; padding-left: 18px; font-size: 13px; color: var(--color-texto);">
                             <li><strong>Oficinas / Ambientes:</strong> {{ conteo_estados.todas }} ({{ conteo_estados.publicadas }} publicadas)</li>
                             <li><strong>Edificios universitarios:</strong> {{ edificios_lista|length }} edificios cargados</li>
-                            <li><strong>Puntos de interés:</strong> {{ puntos_lista|length }} registros</li>
-                            <li><strong>Áreas y parqueos:</strong> {{ areas_lista|length }} polígonos</li>
-                            <li><strong>Senderos y vías:</strong> {{ vias_lista|length }} trazos</li>
+                            <li><strong>Puntos de interés:</strong> {{ puntos_lista|length }} registros cargados</li>
+                            <li><strong>Áreas y parqueos:</strong> {{ areas_lista|length }} registros cargados</li>
+                            <li><strong>Senderos y vías:</strong> {{ vias_lista|length }} registros cargados</li>
                         </ul>
                         <form method="post" action="{% url 'panel_sincronizar_vicerrectorado' %}" style="display: flex; flex-wrap: wrap; gap: 10px;">
                             {% csrf_token %}

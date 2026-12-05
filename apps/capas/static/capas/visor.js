@@ -45,6 +45,7 @@
     }
 
     var mapa = window.L.map(mapaEl, { zoomControl: true }).setView([-17.78, -63.185], 16);
+    window.L.control.scale({ imperial: false, metric: true, position: "bottomleft" }).addTo(mapa);
     var cfgCalles = mapasBase.calles || {};
     var cfgSatelite = mapasBase.satelite || cfgCalles;
     var layerCalles = cfgCalles.url
@@ -127,6 +128,7 @@
         var tit = document.getElementById("dlg-ficha-titulo");
         var body = document.getElementById("dlg-ficha-body");
         var link = document.getElementById("dlg-ficha-enlace");
+        var editLink = document.getElementById("dlg-ficha-editar");
         if (!dlg || !body) return;
         var props = feat.properties || {};
         var etiquetas = {};
@@ -146,11 +148,58 @@
             row.appendChild(s);
             body.appendChild(row);
         });
+
+        // Si es edificio, mostrar oficinas contenidas en ese edificio (estilo SIG_appweb)
+        if (meta.key === "sys:edificios" && props.codigo && estado.datos["sys:ambientes"]) {
+            var ofEd = (estado.datos["sys:ambientes"].features || []).filter(function (a) {
+                return a.properties && a.properties.edificio === props.codigo;
+            });
+            var rowEd = document.createElement("div");
+            rowEd.className = "ficha-detalle-row";
+            var lblEd = document.createElement("strong");
+            lblEd.textContent = "Oficinas (" + ofEd.length + ")";
+            var listEd = document.createElement("div");
+            listEd.style.display = "flex";
+            listEd.style.flexWrap = "wrap";
+            listEd.style.gap = "6px";
+            if (!ofEd.length) {
+                var spVacio = document.createElement("span");
+                spVacio.textContent = "Sin oficinas publicadas en este edificio";
+                listEd.appendChild(spVacio);
+            } else {
+                var ambMeta = estado.capas.find(function (c) { return c.key === "sys:ambientes"; });
+                ofEd.forEach(function (ofFeat) {
+                    var btnOf = document.createElement("button");
+                    btnOf.type = "button";
+                    btnOf.className = "btn-mini";
+                    btnOf.textContent = ofFeat.properties.nombre + " (P" + (ofFeat.properties.piso ?? 0) + ")";
+                    btnOf.addEventListener("click", function () {
+                        if (ofFeat.properties.lat && ofFeat.properties.lon) {
+                            mapa.flyTo([ofFeat.properties.lat, ofFeat.properties.lon], 18);
+                        }
+                        if (ambMeta) abrirFicha(ambMeta, ofFeat);
+                    });
+                    listEd.appendChild(btnOf);
+                });
+            }
+            rowEd.appendChild(lblEd);
+            rowEd.appendChild(listEd);
+            body.appendChild(rowEd);
+        }
+
         if (props.url_ficha) {
             link.href = props.url_ficha;
             link.hidden = false;
         } else {
             link.hidden = true;
+        }
+        if (editLink) {
+            if (puedeEditar && meta.key === "sys:ambientes" && props.codigo) {
+                editLink.href = "/panel/ambientes/" + encodeURIComponent(props.codigo) + "/editar/";
+                editLink.hidden = false;
+            } else {
+                editLink.hidden = true;
+            }
         }
         dlg.showModal();
     }
@@ -242,11 +291,18 @@
             });
     }
 
+    function capasVisiblesEnPanel() {
+        return estado.capas.filter(function (c) {
+            if (!puedeEditar && c.es_sistema && Number(c.total || 0) === 0) return false;
+            return true;
+        });
+    }
+
     function renderLeyenda() {
         var cont = document.getElementById("visor-leyenda-items");
         if (!cont) return;
         cont.replaceChildren();
-        estado.capas.filter(function (c) { return c.visible; }).forEach(function (meta) {
+        capasVisiblesEnPanel().filter(function (c) { return c.visible && Number(c.total || 0) > 0; }).forEach(function (meta) {
             var sim = meta.simbologia || {};
             if (sim.modo === "categoria" && sim.colores && Object.keys(sim.colores).length) {
                 Object.keys(sim.colores).forEach(function (cat) {
@@ -282,7 +338,7 @@
             if (!sel) return;
             var previo = sel.value;
             sel.replaceChildren();
-            estado.capas.forEach(function (c) {
+            capasVisiblesEnPanel().forEach(function (c) {
                 var opt = document.createElement("option");
                 opt.value = c.key;
                 opt.textContent = c.nombre + " (" + (c.total || 0) + ")";
@@ -312,7 +368,8 @@
         var cont = document.getElementById("visor-capas-lista");
         if (!cont) return;
         cont.replaceChildren();
-        estado.capas.forEach(function (meta, idx) {
+        capasVisiblesEnPanel().forEach(function (meta) {
+            var idx = estado.capas.indexOf(meta);
             var item = document.createElement("div");
             item.className = "capa-item";
 
@@ -334,12 +391,21 @@
             sw.className = "capa-swatch";
             sw.style.background = (meta.simbologia && meta.simbologia.color) || "#1F6FEB";
             var nombreSpan = document.createElement("span");
-            nombreSpan.textContent = meta.nombre + " (" + (meta.total || 0) + ")";
+            var sufijoVacia = (meta.es_sistema && Number(meta.total || 0) === 0) ? " · vacía" : "";
+            nombreSpan.textContent = meta.nombre + " (" + (meta.total || 0) + sufijoVacia + ")";
             lbl.appendChild(chk);
             lbl.appendChild(sw);
             lbl.appendChild(nombreSpan);
-
             cab.appendChild(lbl);
+
+            if (esAdmin && !meta.es_sistema) {
+                var estadoPill = document.createElement("span");
+                estadoPill.className = meta.publicada ? "pill pill--publicado" : "pill pill--borrador";
+                estadoPill.style.padding = "2px 7px";
+                estadoPill.style.fontSize = "11px";
+                estadoPill.textContent = meta.publicada ? "En Portal /" : "Solo Admin";
+                cab.appendChild(estadoPill);
+            }
             item.appendChild(cab);
 
             var acc = document.createElement("div");
@@ -386,6 +452,22 @@
                 renderTabla();
             }));
             if (esAdmin && !meta.es_sistema) {
+                acc.appendChild(boton(meta.publicada ? "Ocultar de /" : "Publicar en /", function () {
+                    var nuevoEstado = !meta.publicada;
+                    postJson("/api/sig/capas/" + encodeURIComponent(meta.key) + "/propiedades/", {
+                        publicada: nuevoEstado,
+                        visible: nuevoEstado
+                    }).then(function (d) {
+                        var i = estado.capas.findIndex(function (c) { return c.key === meta.key; });
+                        if (i >= 0) estado.capas[i] = d.capa;
+                        renderListaCapas();
+                        renderCapaEnMapa(meta.key);
+                        renderLeyenda();
+                        avisar(nuevoEstado
+                            ? "Capa «" + meta.nombre + "» publicada en el Portal Global (/)."
+                            : "Capa «" + meta.nombre + "» oculta del Portal Global (/).");
+                    }).catch(function (e) { avisar(e.message, true); });
+                }));
                 acc.appendChild(boton("Estilo/Campos", function () { abrirPropiedadesCapa(meta); }));
                 acc.appendChild(boton("Eliminar", function () {
                     if (!window.confirm("¿Eliminar permanentemente la capa «" + meta.nombre + "»?")) return;
@@ -517,6 +599,14 @@
     });
 
     // Botones barra superior del mapa
+    var fitAllBtn = document.getElementById("btn-fit-all");
+    if (fitAllBtn) {
+        fitAllBtn.addEventListener("click", function () {
+            var grupo = window.L.featureGroup(Object.keys(estado.leaflet).map(function (k) { return estado.leaflet[k]; }));
+            if (grupo.getBounds().isValid()) mapa.fitBounds(grupo.getBounds(), { padding: [24, 24], maxZoom: 18 });
+        });
+    }
+
     document.getElementById("btn-identificar").addEventListener("click", function () {
         estado.identificar = !estado.identificar;
         this.textContent = "Identificar: " + (estado.identificar ? "ON" : "OFF");
@@ -801,6 +891,8 @@
             fd.append("archivo", document.getElementById("imp-archivo").files[0]);
             fd.append("nombre", document.getElementById("imp-nombre").value);
             fd.append("srid", document.getElementById("imp-srid").value || "4326");
+            var impPub = document.getElementById("imp-publicar");
+            fd.append("publicar", (impPub && !impPub.checked) ? "0" : "1");
             fetch("/api/sig/capas/importar/", {
                 method: "POST",
                 headers: { "X-CSRFToken": getCookie("csrftoken") },
@@ -826,6 +918,8 @@
         var dlg = document.getElementById("dlg-propiedades");
         document.getElementById("prop-capa-key").value = meta.key;
         document.getElementById("prop-nombre").value = meta.nombre;
+        var propPubEl = document.getElementById("prop-publicada");
+        if (propPubEl) propPubEl.checked = meta.publicada !== false;
         var sim = meta.simbologia || {};
         document.getElementById("prop-modo").value = sim.modo || "unico";
         document.getElementById("prop-color").value = sim.color || "#1F6FEB";
@@ -876,8 +970,11 @@
                     dominio: p[2] ? p[2].split(",").map(function (s) { return s.trim(); }) : [],
                 });
             });
+            var propPubChk = document.getElementById("prop-publicada");
             postJson("/api/sig/capas/" + encodeURIComponent(key) + "/propiedades/", {
                 nombre: document.getElementById("prop-nombre").value,
+                publicada: propPubChk ? propPubChk.checked : true,
+                visible: propPubChk ? propPubChk.checked : true,
                 campos: campos,
                 simbologia: {
                     modo: document.getElementById("prop-modo").value,
