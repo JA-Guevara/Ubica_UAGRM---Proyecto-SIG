@@ -1,7 +1,7 @@
 {% extends 'portal/base.html' %}
 {% load static %}
 
-{% block title %}Editar oficina · UbicaUAGRM{% endblock %}
+{% block title %}{% if es_creacion %}Nueva oficina{% else %}Editar oficina{% endif %} · UbicaUAGRM{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'portal/css/panel.css' %}">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -14,20 +14,27 @@
     </a>
     <nav class="nav panel-nav">
         <a class="nav-link" href="{% url 'home' %}">Mapa público</a>
-        <a class="nav-link" href="{% url 'visor' %}">Visor SIG</a>
-        <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
+        <a class="nav-link" href="{% url 'visor' %}">Capas · ArcMap</a>
+        <a class="nav-link nav-activo" href="{% url 'panel' %}">Oficinas</a>
+        {% if user.is_superuser %}
+            <a class="nav-link" href="{% url 'panel_portal_config' %}">Portal</a>
+            <a class="nav-link" href="{% url 'panel_bitacora' %}">Bitácora</a>
+            <a class="nav-link" href="{% url 'panel_usuarios' %}">Usuarios</a>
+        {% endif %}
         <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar tema">☼</button>
-        <span class="panel-usuario"><strong>{{ user.username }}</strong><small>{% if user.is_superuser %}Administrador{% else %}Editor{% endif %}</small></span>
+        <span class="panel-usuario"><strong>{{ user.username }}</strong><small>{% if user.is_superuser %}Administrador SIG{% else %}Editor{% endif %}</small></span>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn--sm" type="submit">Cerrar sesión</button></form>
     </nav>
 </header>
 {% endblock %}
 {% block content %}
 <section class="editar-layout">
-    <div class="editar-migas"><a href="{% url 'panel' %}">Oficinas</a> › {{ ambiente.nombre }}</div>
+    <div class="editar-migas"><a href="{% url 'panel' %}">Oficinas</a> › {% if es_creacion %}Nueva oficina{% else %}{{ ambiente.nombre }}{% endif %}</div>
     <div class="editar-titulo">
-        <h1>Editar oficina</h1>
-        <p><code>{{ ambiente.codigo }}</code> · {% if ambiente.publicado %}Publicada{% else %}Borrador{% endif %}</p>
+        <h1>{% if es_creacion %}Registrar nueva oficina{% else %}Editar oficina{% endif %}</h1>
+        {% if ambiente %}
+            <p><code>{{ ambiente.codigo }}</code> · {% if ambiente.publicado %}Publicada{% else %}Borrador{% endif %}</p>
+        {% endif %}
     </div>
     {% if form.errors %}
         <div class="alerta alerta--error" role="alert">Revisa los campos marcados.</div>
@@ -36,6 +43,12 @@
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="alerta alerta--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
         <div class="editar-campos">
+            {% if es_creacion %}
+                <div class="editar-campo editar-campo-ancho">
+                    <label for="id_codigo">Código único (opcional — se genera automático si lo dejas vacío)</label>
+                    <input type="text" id="id_codigo" name="codigo" placeholder="Ej.: REC-SEC-OF">
+                </div>
+            {% endif %}
             {% for field in form %}
                 {% if field.name != 'lat' and field.name != 'lon' %}
                     <div class="editar-campo{% if field.name == 'nombre' or field.name == 'descripcion' %} editar-campo-ancho{% endif %}">
@@ -43,7 +56,7 @@
                             {% if field.name == 'servicios' %}Servicios{% elif field.name == 'referencia' %}Cómo llegar{% elif field.name == 'verificado_en' %}Verificado en campo{% elif field.name == 'publicado' %}Publicación{% else %}{{ field.label|capfirst }}{% endif %}
                         </label>
                         {{ field }}
-                        {% if field.name == 'piso' %}<small>Piso: 0 = planta baja. Este edificio tiene <span data-pisos>{{ ambiente.edificio.pisos|default:1 }}</span> piso(s).</small>{% endif %}
+                        {% if field.name == 'piso' %}<small>Piso: 0 = planta baja.{% if ambiente and ambiente.edificio %} Este edificio tiene <span data-pisos>{{ ambiente.edificio.pisos|default:1 }}</span> piso(s).{% endif %}</small>{% endif %}
                         {% if field.name == 'servicios' %}<small>Servicios: Sepáralos con punto y coma (;).</small>{% endif %}
                         {% for error in field.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
                     </div>
@@ -51,12 +64,12 @@
             {% endfor %}
             <div class="editar-acciones">
                 <a class="btn" href="{% url 'panel' %}">Cancelar</a>
-                <button class="btn btn--primario" type="submit">Guardar cambios</button>
+                <button class="btn btn--primario" type="submit">{% if es_creacion %}Crear oficina{% else %}Guardar cambios{% endif %}</button>
             </div>
         </div>
         <aside class="editar-mapa">
             <h2>Ubicación</h2>
-            <p>Haz clic en el mapa o arrastra el punto para moverlo.</p>
+            <p>Haz clic en el mapa o arrastra el punto para fijar coordenadas WGS84.</p>
             <div id="panel-editar-mapa" class="panel-editar-mapa mapa-modo-calles"></div>
             <div id="panel-ubicacion-alerta" class="alerta alerta--error" hidden></div>
             <div class="editar-coordenadas">

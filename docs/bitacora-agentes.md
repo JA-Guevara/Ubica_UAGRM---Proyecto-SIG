@@ -127,3 +127,12 @@ Cada agente agrega su cierre al final, con el formato que indica su tarea. No se
   - Estación `/visor/` (estilo ArcGIS) mejorada con toggle directo `Publicar en /` / `Ocultar de /` e insignia `En Portal /` / `Solo Admin` en la TOC, checkbox de publicación en importación y propiedades, listado de oficinas al identificar edificios, botón `Editar oficina en Panel ↗` y escala gráfica.
 - Verificación posterior al último cambio: ejecutándose junto al despliegue final en Supabase y AWS EC2 (`3.137.160.245`).
 - Mejoras propuestas: ninguna
+
+### Sistema modular sin `/admin/`, Append estilo ArcMap, Configurar Portal, Bitácora y Usuarios · 2026-12-05 · Coordinador
+- Archivos: `apps/portal/{models.py,migrations/0004_initial.py,urls.py,views/{publico.py,panel.py},templates/portal/{home.html,dashboard.html,ambiente_form.html,portal_config.html,bitacora.html,usuarios.html},static/portal/{map.js,css/panel.css},tests/test_panel.py}`, `apps/capas/{models.py,migrations/0002_alter_historialcambio_accion.py,services.py,consultas.py,views.py,openapi.py,templates/capas/visor.html,static/capas/visor.js,tests/test_sig.py}`.
+- Cambios principales:
+  - Eliminación completa de enlaces a Django `/admin/` en la interfaz; toda la administración vive dentro del sistema con barra de navegación unificada (`Portal público`, `Capas · ArcMap`, `Oficinas` + `+ Nueva oficina`, `Configurar Portal`, `Bitácora`, `Usuarios y Roles`).
+  - `importar_archivo_capa(..., capa_destino=...)` y `#dlg-importar` en ArcMap `/visor/` y `/panel/` permiten tanto crear capas nuevas como **adicionar (Append)** archivos externos (p. ej. Rectorado GeoJSON/GPKG/SHP/KML/CSV) directamente a capas existentes (`sys:ambientes`, `sys:edificios`, `sys:*`, `cap:*`) con trazabilidad en `HistorialCambio` (`anexar`) y edición inline de atributos.
+  - Nuevo modelo `ConfiguracionPortal` (`panel_portal_config`) que gobierna en tiempo real qué muestra el portal público `/` (título, subtítulo, mapa base inicial, edificios, perímetro Campus, filtros, coordenadas, leyenda y capas).
+  - Módulos nativos `panel_bitacora` (filtros + exportación CSV) y `panel_usuarios` (alta de cuentas, rol Administrador/Editor/Visitante, grupo y estado activo) protegidos por `is_superuser`.
+- Mejoras propuestas: ninguna

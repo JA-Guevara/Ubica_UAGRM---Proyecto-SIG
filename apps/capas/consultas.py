@@ -989,8 +989,60 @@ def crear_entidad_en_capa(capa_key, geometry_dict, atributos, usuario):
         registrar_cambio(capa_key, obj.codigo, 'crear', usuario=usuario, nuevos={'codigo': obj.codigo, 'longitud_m': str(obj.longitud_m)})
         return _feature_sistema_via(obj)
 
-    if capa_key in ('sys:ambientes', 'sys:edificios'):
-        raise ValidationError('Para crear ambientes o edificios institucionales nuevos usa /admin/ o una capa personalizada.')
+    if capa_key == 'sys:ambientes':
+        from apps.geodatos.services import sede_por_ubicacion
+        tipo_cod = (atributos or {}).get('tipo') or 'OFICINA'
+        tipo = TipoAmbiente.objects.filter(codigo=tipo_cod).first() or TipoAmbiente.objects.first()
+        cod_base = codigo_limpio((atributos or {}).get('codigo') or f'AMB-SIG-{Ambiente.objects.count() + 1}', prefijo='AMB')
+        cod = cod_base
+        n = 1
+        while Ambiente.objects.filter(codigo=cod).exists():
+            cod = f'{cod_base[:54]}-{n}'
+            n += 1
+        ed = Edificio.objects.filter(geom__intersects=geom).first()
+        sede = ed.sede if (ed and ed.sede) else sede_por_ubicacion(geom)
+        obj = Ambiente(
+            codigo=cod,
+            nombre=str((atributos or {}).get('nombre') or cod)[:180],
+            tipo_ambiente=tipo,
+            edificio=ed,
+            sede=sede,
+            piso=int((atributos or {}).get('piso') or 0),
+            publicado=bool((atributos or {}).get('publicado', False)),
+            geom=geom,
+            grupo=grupo,
+        )
+        obj.full_clean()
+        obj.save()
+        registrar_cambio(capa_key, obj.codigo, 'crear', usuario=usuario, nuevos={'codigo': obj.codigo, 'nombre': obj.nombre})
+        return _feature_sistema_ambiente(obj)
+
+    if capa_key == 'sys:edificios':
+        _exigir_permiso_edicion(usuario, requiere_admin=True)
+        from django.contrib.gis.geos import MultiPolygon
+        from apps.geodatos.services import sede_por_ubicacion
+        if geom.geom_type == 'Polygon':
+            geom = MultiPolygon(geom, srid=4326)
+        cod_base = codigo_limpio((atributos or {}).get('codigo') or f'EDF-SIG-{Edificio.objects.count() + 1}', prefijo='EDF')
+        cod = cod_base
+        n = 1
+        while Edificio.objects.filter(codigo=cod).exists():
+            cod = f'{cod_base[:54]}-{n}'
+            n += 1
+        sede = sede_por_ubicacion(geom)
+        obj = Edificio(
+            codigo=cod,
+            nombre=str((atributos or {}).get('nombre') or cod)[:180],
+            sede=sede,
+            uso=normalizar_uso((atributos or {}).get('uso') or 'administrativo'),
+            pisos=max(1, int((atributos or {}).get('pisos') or 1)),
+            geom=geom,
+            grupo=grupo,
+        )
+        obj.full_clean()
+        obj.save()
+        registrar_cambio(capa_key, obj.codigo, 'crear', usuario=usuario, nuevos={'codigo': obj.codigo, 'nombre': obj.nombre})
+        return _feature_sistema_edificio(obj)
 
     codigo = capa_key.split(':', 1)[1]
     capa = Capa.objects.get(codigo=codigo)

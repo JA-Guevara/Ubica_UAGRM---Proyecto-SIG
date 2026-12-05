@@ -1,0 +1,114 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Bitácora del Sistema | UbicaUAGRM{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'portal/css/panel.css' %}">{% endblock %}
+
+{% block encabezado %}
+<header class="encabezado panel-encabezado">
+    <a class="brand" href="{% url 'panel' %}">
+        <img class="brand-seal" src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="">
+        <span class="marca"><strong>UbicaUAGRM</strong><small>Universidad Autónoma Gabriel René Moreno</small></span>
+    </a>
+    <nav class="nav panel-nav" aria-label="Navegación administrativa">
+        <a class="nav-link" href="{% url 'home' %}">Mapa público</a>
+        <a class="nav-link" href="{% url 'visor' %}">Capas · ArcMap</a>
+        <a class="nav-link" href="{% url 'panel' %}">Oficinas</a>
+        <a class="nav-link" href="{% url 'panel_portal_config' %}">Portal</a>
+        <a class="nav-link nav-activo" href="{% url 'panel_bitacora' %}">Bitácora</a>
+        <a class="nav-link" href="{% url 'panel_usuarios' %}">Usuarios</a>
+        <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
+        <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar tema">☼</button>
+        <span class="panel-usuario"><strong>{{ user.username }}</strong><small>Administrador SIG</small></span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn--sm" type="submit">Cerrar sesión</button></form>
+    </nav>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="panel-layout">
+    <aside class="panel-menu">
+        <nav aria-label="Secciones">
+            <strong>Centro SIG UAGRM</strong>
+            <span>Módulos de gestión</span>
+            <a href="{% url 'panel' %}">Oficinas</a>
+            <a href="{% url 'panel' %}?modulo=capas">Gestor de Capas</a>
+            <a href="{% url 'panel' %}?modulo=cargar">Cargar / Adicionar Mapas</a>
+            <span>Sistema y configuración</span>
+            <a href="{% url 'panel_portal_config' %}">Configurar Portal (/)</a>
+            <a href="{% url 'panel_bitacora' %}" class="activo">Bitácora de cambios</a>
+            <a href="{% url 'panel_usuarios' %}">Usuarios y Roles</a>
+            <span>Mapa y Cartografía</span>
+            <a href="{% url 'home' %}">Ver mapa público ↗</a>
+            <a href="{% url 'visor' %}">Estación ArcMap (/visor/) ↗</a>
+        </nav>
+    </aside>
+
+    <section class="panel-contenido">
+        <div class="panel-titulo">
+            <div>
+                <h1>Bitácora y Auditoría del Sistema ({{ total_registros }})</h1>
+                <p>Historial trazable de altas, ediciones, importaciones, adiciones a capas, publicaciones y cambios de usuarios</p>
+            </div>
+            <a class="btn btn--primario" href="?capa={{ capa_f|urlencode }}&amp;accion={{ accion_f|urlencode }}&amp;q={{ q|urlencode }}&amp;formato=csv">Exportar Bitácora CSV</a>
+        </div>
+
+        <form method="get" class="panel-tarjeta" style="margin-top: 16px;">
+            <div class="panel-form-grid" style="margin-top: 0;">
+                <label>Capa / Módulo
+                    <select name="capa">
+                        <option value="">Todas las capas</option>
+                        {% for c in capas_unicas %}
+                            <option value="{{ c }}" {% if capa_f == c %}selected{% endif %}>{{ c }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Acción
+                    <select name="accion">
+                        <option value="">Todas las acciones</option>
+                        {% for cod, etiq in acciones %}
+                            <option value="{{ cod }}" {% if accion_f == cod %}selected{% endif %}>{{ etiq }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Buscar texto (usuario o entidad)
+                    <input type="text" name="q" value="{{ q }}" placeholder="Ej.: admin, campus, crear...">
+                </label>
+                <div style="display: flex; align-items: end; gap: 8px;">
+                    <button type="submit" class="btn btn--primario">Filtrar</button>
+                    <a href="{% url 'panel_bitacora' %}" class="btn btn--sm">Limpiar</a>
+                </div>
+            </div>
+        </form>
+
+        <div class="panel-tabla-sig-wrap">
+            <table class="panel-tabla-sig">
+                <thead>
+                    <tr>
+                        <th>Fecha y hora</th>
+                        <th>Usuario</th>
+                        <th>Capa / Módulo</th>
+                        <th>Entidad / Ref.</th>
+                        <th>Acción</th>
+                        <th>Detalle del cambio</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in registros %}
+                    <tr>
+                        <td style="white-space: nowrap;">{{ r.fecha|date:"d/m/Y H:i:s" }}</td>
+                        <td><strong>{{ r.usuario_nombre|default:"sistema" }}</strong></td>
+                        <td><code>{{ r.capa_codigo }}</code></td>
+                        <td><strong>{{ r.entidad_ref }}</strong></td>
+                        <td><span class="pill">{{ r.get_accion_display }}</span></td>
+                        <td><code>{{ r.valores_nuevos|default:"—" }}</code></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6">No hay eventos registrados con estos filtros.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

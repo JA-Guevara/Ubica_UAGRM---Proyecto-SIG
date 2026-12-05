@@ -201,6 +201,55 @@
                 editLink.hidden = true;
             }
         }
+        var editInlineBox = document.getElementById("dlg-ficha-edit-inline");
+        var editInlineBtn = document.getElementById("dlg-ficha-editar-inline-btn");
+        if (editInlineBox && editInlineBtn) {
+            editInlineBox.hidden = true;
+            editInlineBox.replaceChildren();
+            if (puedeEditar && (!meta.es_sistema || meta.key === "sys:puntos" || meta.key === "sys:areas" || meta.key === "sys:vias")) {
+                editInlineBtn.hidden = false;
+                editInlineBtn.onclick = function () {
+                    editInlineBox.replaceChildren();
+                    editInlineBox.hidden = false;
+                    var camposEdit = (meta.campos || []).filter(function (c) {
+                        return c.nombre !== "area_m2" && c.nombre !== "longitud_m" && c.nombre !== "codigo";
+                    });
+                    var inputsMap = {};
+                    camposEdit.forEach(function (c) {
+                        var lbl = document.createElement("label");
+                        lbl.className = "campo-etiqueta";
+                        lbl.textContent = c.etiqueta || c.nombre;
+                        var inp = document.createElement("input");
+                        inp.className = "campo";
+                        inp.type = (c.tipo === "entero" || c.tipo === "decimal") ? "number" : "text";
+                        inp.step = "any";
+                        inp.value = (props[c.nombre] !== null && props[c.nombre] !== undefined) ? String(props[c.nombre]) : "";
+                        lbl.appendChild(inp);
+                        editInlineBox.appendChild(lbl);
+                        inputsMap[c.nombre] = inp;
+                    });
+                    var guardarBtn = document.createElement("button");
+                    guardarBtn.type = "button";
+                    guardarBtn.className = "btn btn--primario btn--sm";
+                    guardarBtn.textContent = "Guardar atributos";
+                    guardarBtn.addEventListener("click", function () {
+                        var cambios = {};
+                        Object.keys(inputsMap).forEach(function (k) { cambios[k] = inputsMap[k].value; });
+                        postJson("/api/sig/capas/" + encodeURIComponent(meta.key) + "/entidades/" + feat.id + "/editar/", {
+                            atributos: cambios
+                        }).then(function (resp) {
+                            editInlineBox.hidden = true;
+                            cargarCapa(meta.key);
+                            if (resp && resp.feature) abrirFicha(meta, resp.feature);
+                            avisar("Atributos actualizados en PostGIS.");
+                        }).catch(function (err) { avisar(err.message, true); });
+                    });
+                    editInlineBox.appendChild(guardarBtn);
+                };
+            } else {
+                editInlineBtn.hidden = true;
+            }
+        }
         dlg.showModal();
     }
 
@@ -883,7 +932,32 @@
 
     var btnImp = document.getElementById("btn-importar-capa");
     if (btnImp) {
-        btnImp.addEventListener("click", function () { document.getElementById("dlg-importar").showModal(); });
+        var impDestino = document.getElementById("imp-destino");
+        var wrapNombre = document.getElementById("wrap-imp-nombre");
+        function poblarDestinosImportacion() {
+            if (!impDestino) return;
+            impDestino.replaceChildren();
+            var o0 = document.createElement("option");
+            o0.value = "";
+            o0.textContent = "Crear como capa nueva independiente";
+            impDestino.appendChild(o0);
+            estado.capas.forEach(function (c) {
+                var opt = document.createElement("option");
+                opt.value = c.key;
+                opt.textContent = "Adicionar (Append) a: " + c.nombre + " (" + c.tipo_geometria + ")";
+                impDestino.appendChild(opt);
+            });
+            if (wrapNombre) wrapNombre.hidden = Boolean(impDestino.value);
+        }
+        if (impDestino) {
+            impDestino.addEventListener("change", function () {
+                if (wrapNombre) wrapNombre.hidden = Boolean(impDestino.value);
+            });
+        }
+        btnImp.addEventListener("click", function () {
+            poblarDestinosImportacion();
+            document.getElementById("dlg-importar").showModal();
+        });
         document.getElementById("dlg-imp-cerrar").addEventListener("click", function () { document.getElementById("dlg-importar").close(); });
         document.getElementById("form-importar-capa").addEventListener("submit", function (ev) {
             ev.preventDefault();
@@ -891,6 +965,7 @@
             fd.append("archivo", document.getElementById("imp-archivo").files[0]);
             fd.append("nombre", document.getElementById("imp-nombre").value);
             fd.append("srid", document.getElementById("imp-srid").value || "4326");
+            if (impDestino && impDestino.value) fd.append("capa_destino", impDestino.value);
             var impPub = document.getElementById("imp-publicar");
             fd.append("publicar", (impPub && !impPub.checked) ? "0" : "1");
             fetch("/api/sig/capas/importar/", {
@@ -904,12 +979,14 @@
                 });
             }).then(function (d) {
                 document.getElementById("dlg-importar").close();
-                estado.capas.push(d.capa);
+                var idxExist = estado.capas.findIndex(function (c) { return c.key === d.capa.key; });
+                if (idxExist >= 0) estado.capas[idxExist] = d.capa;
+                else estado.capas.push(d.capa);
                 renderListaCapas();
                 llenarSelectores();
                 renderLeyenda();
                 cargarCapa(d.capa.key);
-                avisar("Importadas " + d.importadas + " entidades en «" + d.capa.nombre + "».");
+                avisar((d.anexadas ? "Adicionadas " : "Importadas ") + d.importadas + " entidades en «" + d.capa.nombre + "».");
             }).catch(function (e) { avisar(e.message, true); });
         });
     }

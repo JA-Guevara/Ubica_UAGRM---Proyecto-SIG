@@ -1,0 +1,123 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Configurar Portal Público | UbicaUAGRM{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'portal/css/panel.css' %}">{% endblock %}
+
+{% block encabezado %}
+<header class="encabezado panel-encabezado">
+    <a class="brand" href="{% url 'panel' %}">
+        <img class="brand-seal" src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="">
+        <span class="marca"><strong>UbicaUAGRM</strong><small>Universidad Autónoma Gabriel René Moreno</small></span>
+    </a>
+    <nav class="nav panel-nav" aria-label="Navegación administrativa">
+        <a class="nav-link" href="{% url 'home' %}">Mapa público</a>
+        <a class="nav-link" href="{% url 'visor' %}">Capas · ArcMap</a>
+        <a class="nav-link" href="{% url 'panel' %}">Oficinas</a>
+        <a class="nav-link nav-activo" href="{% url 'panel_portal_config' %}">Portal</a>
+        <a class="nav-link" href="{% url 'panel_bitacora' %}">Bitácora</a>
+        <a class="nav-link" href="{% url 'panel_usuarios' %}">Usuarios</a>
+        <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
+        <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar tema">☼</button>
+        <span class="panel-usuario"><strong>{{ user.username }}</strong><small>Administrador SIG</small></span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn--sm" type="submit">Cerrar sesión</button></form>
+    </nav>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="panel-layout">
+    <aside class="panel-menu">
+        <nav aria-label="Secciones">
+            <strong>Centro SIG UAGRM</strong>
+            <span>Módulos de gestión</span>
+            <a href="{% url 'panel' %}">Oficinas</a>
+            <a href="{% url 'panel' %}?modulo=capas">Gestor de Capas</a>
+            <a href="{% url 'panel' %}?modulo=cargar">Cargar / Adicionar Mapas</a>
+            <span>Sistema y configuración</span>
+            <a href="{% url 'panel_portal_config' %}" class="activo">Configurar Portal (/)</a>
+            <a href="{% url 'panel_bitacora' %}">Bitácora de cambios</a>
+            <a href="{% url 'panel_usuarios' %}">Usuarios y Roles</a>
+            <span>Mapa y Cartografía</span>
+            <a href="{% url 'home' %}" target="_blank" rel="noopener">Abrir Portal Público (/) ↗</a>
+            <a href="{% url 'visor' %}">Estación ArcMap (/visor/) ↗</a>
+            <a href="{% url 'visor_layout' %}">Plano Cartográfico ↗</a>
+        </nav>
+    </aside>
+
+    <section class="panel-contenido">
+        <div class="panel-titulo">
+            <div>
+                <h1>Configuración del Portal Público (/)</h1>
+                <p>Define qué título, mapa base y elementos cartográficos ven los visitantes en el portal global</p>
+            </div>
+            <a class="btn btn--primario" href="{% url 'home' %}" target="_blank" rel="noopener">Ver resultado en Portal Público ↗</a>
+        </div>
+
+        {% if messages %}
+            {% for msg in messages %}
+                <div class="alerta alerta--exito" role="status" style="margin-top: 14px;">{{ msg }}</div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="panel-modulos-grid" style="margin-top: 18px;">
+            <article class="panel-tarjeta">
+                <h3>Apariencia y elementos visibles en /</h3>
+                <form method="post" class="panel-form-grid">
+                    {% csrf_token %}
+                    <label style="grid-column: 1 / -1;">Título principal del panel lateral
+                        <input type="text" name="titulo_portal" value="{{ cfg.titulo_portal }}" required>
+                    </label>
+                    <label style="grid-column: 1 / -1;">Subtítulo descriptivo
+                        <input type="text" name="subtitulo_portal" value="{{ cfg.subtitulo_portal }}">
+                    </label>
+                    <label>Mapa base inicial
+                        <select name="mapa_base_inicial">
+                            <option value="calles" {% if cfg.mapa_base_inicial == 'calles' %}selected{% endif %}>Mapa (OpenStreetMap / Calles)</option>
+                            <option value="satelite" {% if cfg.mapa_base_inicial == 'satelite' %}selected{% endif %}>Satélite (Imágenes Esri)</option>
+                        </select>
+                    </label>
+                    <label class="panel-form-check"><input type="checkbox" name="mostrar_edificios" {% if cfg.mostrar_edificios %}checked{% endif %}> Mostrar polígonos de edificios en el portal público</label>
+                    <label class="panel-form-check"><input type="checkbox" name="mostrar_campus_uagrm" {% if cfg.mostrar_campus_uagrm %}checked{% endif %}> Mostrar perímetro referencial del Campus UAGRM (45.5 ha)</label>
+                    <label class="panel-form-check"><input type="checkbox" name="mostrar_filtros_sede" {% if cfg.mostrar_filtros_sede %}checked{% endif %}> Mostrar filtros rápidos por sede</label>
+                    <label class="panel-form-check"><input type="checkbox" name="mostrar_filtros_selects" {% if cfg.mostrar_filtros_selects %}checked{% endif %}> Mostrar desplegables por unidad y edificio</label>
+                    <label class="panel-form-check"><input type="checkbox" name="mostrar_coordenadas" {% if cfg.mostrar_coordenadas %}checked{% endif %}> Mostrar barra de coordenadas WGS84 en vivo</label>
+                    <label class="panel-form-check"><input type="checkbox" name="mostrar_leyenda" {% if cfg.mostrar_leyenda %}checked{% endif %}> Mostrar leyenda del mapa</label>
+                    <div style="grid-column: 1 / -1; margin-top: 6px;">
+                        <button type="submit" class="btn btn--primario">Guardar configuración del portal</button>
+                    </div>
+                </form>
+            </article>
+
+            <article class="panel-tarjeta">
+                <h3>Capas personalizadas cargadas en el Portal Global (/)</h3>
+                <p style="margin: 0 0 12px; color: var(--color-texto-suave); font-size: 13px;">
+                    Controla qué capas importadas o creadas en ArcMap se publican hacia el portal público <code>/</code>.
+                </p>
+                <div class="panel-tabla-sig-wrap">
+                    <table class="panel-tabla-sig">
+                        <thead><tr><th>Capa</th><th>Entidades</th><th>Portal (/)</th><th>Acción</th></tr></thead>
+                        <tbody>
+                            {% for c in capas_dinamicas %}
+                            <tr>
+                                <td><strong>{{ c.nombre }}</strong><br><code>{{ c.codigo }}</code></td>
+                                <td>{{ c.total_entidades }}</td>
+                                <td>{% if c.publicada %}<span class="pill pill--publicado">Visible en /</span>{% else %}<span class="pill pill--borrador">Oculta</span>{% endif %}</td>
+                                <td>
+                                    <form method="post" action="{% url 'panel_capa_publicacion' c.codigo %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn--sm">{% if c.publicada %}Ocultar de /{% else %}Publicar en /{% endif %}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4">Aún no hay capas adicionales cargadas. Súbelas desde <a href="{% url 'visor' %}">Estación ArcMap</a> o <a href="{% url 'panel' %}?modulo=cargar">Cargar Mapas</a>.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </div>
+    </section>
+</div>
+{% endblock %}

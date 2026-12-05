@@ -1,25 +1,29 @@
+import csv
 import io
 import json
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.core.serializers import serialize
-from django.db.models import Count
-from django.http import Http404, HttpResponseForbidden
+from django.db.models import Count, Q
+from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.capas.consultas import listar_capas
-from apps.capas.models import Capa, Entidad
+from apps.capas.models import Capa, Entidad, HistorialCambio
 from apps.capas.plantillas import PLANTILLAS_CAPA
-from apps.capas.services import registrar_cambio
+from apps.capas.services import codigo_limpio, registrar_cambio
 from apps.capas.views import _campus_uagrm_geojson
-from apps.geodatos.models import Ambiente, Area, Edificio, Grupo, PuntoInteres, Via
+from apps.geodatos.models import Ambiente, Area, Edificio, Grupo, PerfilUsuario, PuntoInteres, Unidad, Via
+from apps.geodatos.services import sede_por_ubicacion
 
 from ..forms import AmbienteForm
+from ..models import ConfiguracionPortal
 
 MODULOS_VALIDOS = ("oficinas", "capas", "cargar", "visualizar", "infraestructura")
 
@@ -292,7 +296,7 @@ def panel_capa_publicacion(request, codigo):
     registrar_cambio(
         f"cap:{capa.codigo}",
         capa.codigo,
-        "propiedades",
+        "publicar",
         usuario=request.user,
         nuevos={"publicada": capa.publicada, "visible": capa.visible},
     )
@@ -301,6 +305,277 @@ def panel_capa_publicacion(request, codigo):
     else:
         messages.success(request, f"Capa «{capa.nombre}» retirada del Portal Global (/) (sigue visible para administradores).")
     return redirect(f"{reverse('panel')}?modulo=capas")
+
+
+@staff_member_required(login_url="login")
+def panel_crear(request):
+    """Creación nativa de nueva oficina con ubicación interactiva en mapa (sin salir a /admin/)."""
+    if not request.user.is_superuser and not request.user.has_perm("geodatos.add_ambiente"):
+        return HttpResponseForbidden("No tienes permiso para crear oficinas.")
+
+    perfil = getattr(request.user, "perfilusuario", None)
+    if request.user.is_superuser:
+        edificios = Edificio.objects.all()
+        unidades = Unidad.objects.all()
+        grupo_destino = Grupo.objects.order_by("id").first()
+    elif perfil is not None:
+        edificios = Edificio.objects.filter(grupo=perfil.grupo)
+        unidades = Unidad.objects.filter(grupo=perfil.grupo)
+        grupo_destino = perfil.grupo
+    else:
+        return HttpResponseForbidden("Tu cuenta no tiene grupo asignado.")
+
+    if request.method == "POST":
+        form = AmbienteForm(request.POST)
+    else:
+        form = AmbienteForm(initial={"lat": -17.7763, "lon": -63.1945, "piso": 0, "publicado": True})
+
+    form.fields["edificio"].queryset = edificios
+    form.fields["unidad"].queryset = unidades
+
+    if request.method == "POST" and form.is_valid():
+        amb = form.save(commit=False)
+        codigo_manual = (request.POST.get("codigo") or "").strip()
+        cod_base = codigo_limpio(codigo_manual or amb.nombre, prefijo="OF")
+        cod = cod_base
+        n = 1
+        while Ambiente.objects.filter(codigo=cod).exists():
+            cod = f"{cod_base[:54]}-{n}"
+            n += 1
+        amb.codigo = cod
+        amb.grupo = grupo_destino
+        amb.sede = amb.edificio.sede if (amb.edificio and amb.edificio.sede) else sede_por_ubicacion(amb.geom)
+        amb.full_clean()
+        amb.save()
+        form.save_m2m()
+        registrar_cambio(
+            "sys:ambientes",
+            amb.codigo,
+            "crear",
+            usuario=request.user,
+            nuevos={"codigo": amb.codigo, "nombre": amb.nombre, "publicado": amb.publicado},
+        )
+        messages.success(request, f"Oficina «{amb.nombre}» ({amb.codigo}) creada correctamente.")
+        return redirect("panel")
+
+    edificios_geojson = json.loads(
+        serialize("geojson", edificios, geometry_field="geom", fields=("codigo", "nombre", "pisos"))
+    )
+    return render(
+        request,
+        "portal/ambiente_form.html",
+        {
+            "ambiente": None,
+            "es_creacion": True,
+            "form": form,
+            "edificios_geojson": edificios_geojson,
+        },
+    )
+
+
+@staff_member_required(login_url="login")
+def panel_portal_config(request):
+    """Configuración administrable de qué mostrar en el Portal Público (/)."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Solo el administrador puede configurar el portal público.")
+
+    cfg = ConfiguracionPortal.obtener()
+    if request.method == "POST":
+        cfg.titulo_portal = (request.POST.get("titulo_portal") or "").strip()[:120] or "¿Qué oficina buscas?"
+        cfg.subtitulo_portal = (request.POST.get("subtitulo_portal") or "").strip()[:240]
+        base = request.POST.get("mapa_base_inicial", "calles")
+        cfg.mapa_base_inicial = base if base in ("calles", "satelite") else "calles"
+        cfg.mostrar_campus_uagrm = bool(request.POST.get("mostrar_campus_uagrm"))
+        cfg.mostrar_edificios = bool(request.POST.get("mostrar_edificios"))
+        cfg.mostrar_filtros_sede = bool(request.POST.get("mostrar_filtros_sede"))
+        cfg.mostrar_filtros_selects = bool(request.POST.get("mostrar_filtros_selects"))
+        cfg.mostrar_coordenadas = bool(request.POST.get("mostrar_coordenadas"))
+        cfg.mostrar_leyenda = bool(request.POST.get("mostrar_leyenda"))
+        cfg.save()
+        registrar_cambio(
+            "portal",
+            "principal",
+            "editar",
+            usuario=request.user,
+            nuevos={"titulo": cfg.titulo_portal, "mapa_base": cfg.mapa_base_inicial, "edificios": cfg.mostrar_edificios},
+        )
+        messages.success(request, "Configuración del Portal Global (/) guardada y aplicada al instante.")
+        return redirect("panel_portal_config")
+
+    capas_dinamicas = list(
+        Capa.objects.annotate(total_entidades=Count("entidades")).order_by("orden", "codigo")
+    )
+    return render(
+        request,
+        "portal/portal_config.html",
+        {
+            "cfg": cfg,
+            "capas_dinamicas": capas_dinamicas,
+            "es_administrador": True,
+        },
+    )
+
+
+@staff_member_required(login_url="login")
+def panel_bitacora(request):
+    """Módulo nativo de bitácora / auditoría de cambios GIS y administrativos."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Solo el administrador puede consultar la bitácora del sistema.")
+
+    qs = HistorialCambio.objects.all()
+    capa_f = (request.GET.get("capa") or "").strip()
+    accion_f = (request.GET.get("accion") or "").strip()
+    q = (request.GET.get("q") or "").strip()
+
+    if capa_f:
+        qs = qs.filter(capa_codigo=capa_f)
+    if accion_f:
+        qs = qs.filter(accion=accion_f)
+    if q:
+        qs = qs.filter(
+            Q(usuario_nombre__icontains=q)
+            | Q(entidad_ref__icontains=q)
+            | Q(capa_codigo__icontains=q)
+        )
+
+    if request.GET.get("formato") == "csv":
+        salida = io.StringIO()
+        escritor = csv.writer(salida)
+        escritor.writerow(["Fecha", "Usuario", "Capa", "Entidad", "Accion", "Antes", "Despues"])
+        for h in qs[:500]:
+            escritor.writerow([
+                h.fecha.strftime("%Y-%m-%d %H:%M:%S"),
+                h.usuario_nombre,
+                h.capa_codigo,
+                h.entidad_ref,
+                h.get_accion_display(),
+                json.dumps(h.valores_anteriores, ensure_ascii=False),
+                json.dumps(h.valores_nuevos, ensure_ascii=False),
+            ])
+        resp = HttpResponse(("\ufeff" + salida.getvalue()).encode("utf-8"), content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = 'attachment; filename="bitacora_ubicauagrm.csv"'
+        return resp
+
+    capas_unicas = list(
+        HistorialCambio.objects.values_list("capa_codigo", flat=True).distinct().order_by("capa_codigo")
+    )
+    return render(
+        request,
+        "portal/bitacora.html",
+        {
+            "registros": list(qs[:200]),
+            "capas_unicas": capas_unicas,
+            "acciones": HistorialCambio.ACCION_CHOICES,
+            "capa_f": capa_f,
+            "accion_f": accion_f,
+            "q": q,
+            "total_registros": qs.count(),
+            "es_administrador": True,
+        },
+    )
+
+
+@staff_member_required(login_url="login")
+def panel_usuarios(request):
+    """Módulo nativo de gestión de usuarios, roles y grupos (sin depender de /admin/)."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Solo el administrador puede gestionar usuarios y roles.")
+
+    UserModel = get_user_model()
+    grupos = list(Grupo.objects.all().order_by("id"))
+    grupo_editores, _ = Group.objects.get_or_create(name="Editores")
+
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        if accion == "crear":
+            username = (request.POST.get("username") or "").strip()
+            email = (request.POST.get("email") or "").strip()
+            password = request.POST.get("password") or ""
+            rol = request.POST.get("rol", "editor")
+            grupo_id = request.POST.get("grupo_id")
+            if not username or not password:
+                messages.error(request, "Usuario y contraseña obligatorios para crear cuenta.")
+            elif UserModel.objects.filter(username=username).exists():
+                messages.error(request, f"El usuario «{username}» ya existe.")
+            else:
+                u = UserModel.objects.create_user(username=username, email=email, password=password)
+                if rol == "admin":
+                    u.is_superuser = True
+                    u.is_staff = True
+                elif rol == "editor":
+                    u.is_superuser = False
+                    u.is_staff = True
+                    u.groups.add(grupo_editores)
+                else:
+                    u.is_superuser = False
+                    u.is_staff = False
+                u.save()
+                if grupo_id and rol != "admin":
+                    grp = Grupo.objects.filter(pk=grupo_id).first()
+                    if grp:
+                        PerfilUsuario.objects.update_or_create(usuario=u, defaults={"grupo": grp})
+                registrar_cambio(
+                    "usuarios",
+                    u.username,
+                    "crear",
+                    usuario=request.user,
+                    nuevos={"rol": rol, "grupo_id": grupo_id or None},
+                )
+                messages.success(request, f"Usuario «{u.username}» creado correctamente como {rol}.")
+            return redirect("panel_usuarios")
+
+        if accion == "actualizar":
+            uid = request.POST.get("user_id")
+            u = get_object_or_404(UserModel, pk=uid)
+            rol = request.POST.get("rol", "editor")
+            grupo_id = request.POST.get("grupo_id")
+            activo = bool(request.POST.get("is_active"))
+            if u.pk == request.user.pk and (not activo or rol != "admin"):
+                messages.error(request, "No puedes quitar tu propio rol de administrador ni desactivar tu sesión actual.")
+                return redirect("panel_usuarios")
+
+            u.is_active = activo
+            if rol == "admin":
+                u.is_superuser = True
+                u.is_staff = True
+                u.groups.clear()
+            elif rol == "editor":
+                u.is_superuser = False
+                u.is_staff = True
+                u.groups.add(grupo_editores)
+            else:
+                u.is_superuser = False
+                u.is_staff = False
+                u.groups.clear()
+            u.save()
+
+            if rol == "admin" or not grupo_id:
+                PerfilUsuario.objects.filter(usuario=u).delete()
+            else:
+                grp = Grupo.objects.filter(pk=grupo_id).first()
+                if grp:
+                    PerfilUsuario.objects.update_or_create(usuario=u, defaults={"grupo": grp})
+
+            registrar_cambio(
+                "usuarios",
+                u.username,
+                "editar",
+                usuario=request.user,
+                nuevos={"rol": rol, "grupo_id": grupo_id or None, "activo": u.is_active},
+            )
+            messages.success(request, f"Permisos y grupo de «{u.username}» actualizados.")
+            return redirect("panel_usuarios")
+
+    usuarios = list(UserModel.objects.select_related("perfilusuario__grupo").order_by("-is_superuser", "username"))
+    return render(
+        request,
+        "portal/usuarios.html",
+        {
+            "usuarios": usuarios,
+            "grupos": grupos,
+            "es_administrador": True,
+        },
+    )
 
 
 @staff_member_required(login_url="login")

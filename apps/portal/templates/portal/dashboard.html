@@ -17,8 +17,13 @@
     </a>
     <nav class="nav panel-nav" aria-label="Navegación del panel">
         <a class="nav-link" href="{% url 'home' %}">Mapa público</a>
-        <a class="nav-link" href="{% url 'visor' %}">Visor SIG</a>
-        <a class="nav-link" href="{% url 'visor_layout' %}">Plano Cartográfico</a>
+        <a class="nav-link" href="{% url 'visor' %}">Capas · ArcMap</a>
+        {% if es_administrador %}
+            <a class="nav-link" href="{% url 'panel_portal_config' %}">Portal</a>
+            <a class="nav-link" href="{% url 'panel_bitacora' %}">Bitácora</a>
+            <a class="nav-link" href="{% url 'panel_usuarios' %}">Usuarios</a>
+        {% endif %}
+        <a class="nav-link" href="{% url 'visor_layout' %}">Plano</a>
         <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
         <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar tema">☼</button>
         <span class="panel-usuario"><strong>{{ user.username }}</strong><small>{% if es_administrador %}Administrador SIG{% else %}Editor{% endif %}</small></span>
@@ -39,19 +44,20 @@
                 <span>Módulos de gestión</span>
                 <a href="?modulo=oficinas" data-modulo-link="oficinas" class="{% if modulo == 'oficinas' %}activo{% endif %}">Oficinas ({{ conteo_estados.todas }})</a>
                 <a href="?modulo=capas" data-modulo-link="capas" class="{% if modulo == 'capas' %}activo{% endif %}">Gestor de Capas ({{ resumen_sig.capas_total }})</a>
-                <a href="?modulo=cargar" data-modulo-link="cargar" class="{% if modulo == 'cargar' %}activo{% endif %}">Cargar Mapas / Datos</a>
+                <a href="?modulo=cargar" data-modulo-link="cargar" class="{% if modulo == 'cargar' %}activo{% endif %}">Cargar / Adicionar Mapas</a>
                 <a href="?modulo=visualizar" data-modulo-link="visualizar" class="{% if modulo == 'visualizar' %}activo{% endif %}">Visualizar Mapa Global</a>
-                <a href="?modulo=infraestructura" data-modulo-link="infraestructura" class="{% if modulo == 'infraestructura' %}activo{% endif %}">Infraestructura y Usuarios</a>
-                <span>Administración avanzada</span>
-                <a href="{% url 'admin:geodatos_edificio_changelist' %}">Edificios ↗</a>
-                <a href="{% url 'admin:geodatos_unidad_changelist' %}">Unidades ↗</a>
-                <a href="{% url 'admin:auth_user_changelist' %}">Usuarios ↗</a>
+                <a href="?modulo=infraestructura" data-modulo-link="infraestructura" class="{% if modulo == 'infraestructura' %}activo{% endif %}">Infraestructura y Capas</a>
+                <span>Sistema y configuración</span>
+                <a href="{% url 'panel_portal_config' %}">Configurar Portal (/)</a>
+                <a href="{% url 'panel_bitacora' %}">Bitácora de cambios</a>
+                <a href="{% url 'panel_usuarios' %}">Usuarios y Roles</a>
             {% else %}
                 <strong>Panel: Oficinas</strong>
+                <a href="{% url 'panel_crear' %}">+ Nueva oficina</a>
             {% endif %}
-            <span>Portal</span>
+            <span>Mapa y Cartografía</span>
             <a href="{% url 'home' %}">Ver mapa público ↗</a>
-            <a href="{% url 'visor' %}">Visor SIG ↗</a>
+            <a href="{% url 'visor' %}">Estación ArcMap (/visor/) ↗</a>
             <a href="{% url 'visor_layout' %}">Plano Cartográfico ↗</a>
             <a href="{% url 'api_docs' %}">Documentación API ↗</a>
         </nav>
@@ -62,17 +68,17 @@
             <div>
                 <h1>Oficinas del Vicerrectorado</h1>
                 {% if es_administrador %}
-                    <p>Todos los grupos · Centro de Administración SIG UAGRM: carga mapas, gestiona capas y publica al Portal Global</p>
+                    <p>Todos los grupos · Centro de Administración SIG UAGRM: gestiona capas, usuarios, bitácora y portal</p>
                 {% elif grupo %}
                     <p>Grupo {{ grupo.id }} · {{ grupo.tema }} · solo ves y editas las oficinas de tu grupo</p>
                 {% endif %}
             </div>
-            {% if es_administrador %}
-                <div class="fila-inline">
-                    <a class="btn btn--sm" href="{% url 'admin:geodatos_ambiente_add' %}">+ Nueva oficina</a>
-                    <a class="btn btn--primario" href="{% url 'admin:index' %}">Administración completa ↗</a>
-                </div>
-            {% endif %}
+            <div class="fila-inline">
+                <a class="btn btn--sm" href="{% url 'panel_crear' %}">+ Nueva oficina</a>
+                {% if es_administrador %}
+                    <a class="btn btn--primario" href="{% url 'visor' %}">Estación SIG ArcMap ↗</a>
+                {% endif %}
+            </div>
         </div>
 
         {% if es_administrador %}
@@ -278,11 +284,19 @@
                             Las capas importadas se reproyectan automáticamente a WGS84 (EPSG:4326) y quedan almacenadas en PostGIS listas para visualizarse o publicarse.
                         </p>
                         <form id="form-admin-importar" class="panel-form-grid" enctype="multipart/form-data">
+                            <label style="grid-column: 1 / -1;">Modo de carga (Capa nueva o Adicionar / Append a existente)
+                                <select name="capa_destino" id="imp-destino">
+                                    <option value="">Crear como capa nueva independiente</option>
+                                    {% for capa in capas_sig %}
+                                        <option value="{{ capa.key }}">Adicionar (Append) a: {{ capa.nombre }} ({{ capa.tipo_geometria }})</option>
+                                    {% endfor %}
+                                </select>
+                            </label>
                             <label style="grid-column: 1 / -1;">Archivo vectorial (.geojson, .gpkg, .zip, .kml, .kmz, .csv)
                                 <input type="file" name="archivo" id="imp-archivo" accept=".geojson,.json,.gpkg,.zip,.kml,.kmz,.csv" required>
                             </label>
-                            <label>Nombre visible de la capa
-                                <input type="text" name="nombre" id="imp-nombre" placeholder="Opcional (ej. Rutas internas UAGRM)">
+                            <label id="panel-wrap-imp-nombre">Nombre visible (si creas capa nueva)
+                                <input type="text" name="nombre" id="imp-nombre" placeholder="Opcional (ej. Rectorado o rutas)">
                             </label>
                             <label>Grupo responsable
                                 <select name="grupo_id" id="imp-grupo">
@@ -345,11 +359,14 @@
                 </div>
             </div>
 
-            {# ==================== MÓDULO: INFRAESTRUCTURA Y USUARIOS ==================== #}
+            {# ==================== MÓDULO: INFRAESTRUCTURA Y CAPAS ==================== #}
             <div data-modulo-panel="infraestructura" {% if modulo != 'infraestructura' %}hidden{% endif %}>
                 <div class="panel-modulo-head">
-                    <h2>Infraestructura Complementaria del Campus y Control de Usuarios</h2>
-                    <a class="btn btn--sm" href="{% url 'admin:index' %}">Abrir tablas completas en Django Admin ↗</a>
+                    <h2>Infraestructura Complementaria y Capas del Campus</h2>
+                    <div class="fila-inline">
+                        <a class="btn btn--sm" href="{% url 'panel_usuarios' %}">Gestionar Usuarios y Roles</a>
+                        <a class="btn btn--primario btn--sm" href="{% url 'visor' %}">Editar en ArcMap (/visor/) ↗</a>
+                    </div>
                 </div>
 
                 <div class="panel-modulos-grid">
@@ -415,7 +432,10 @@
                 </div>
 
                 <article class="panel-tarjeta">
-                    <h3>Usuarios, Editores y Grupos de Trabajo</h3>
+                    <div class="fila-inline" style="justify-content: space-between; margin-bottom: 10px;">
+                        <h3 style="margin: 0;">Usuarios, Editores y Grupos de Trabajo</h3>
+                        <a class="btn btn--sm btn--primario" href="{% url 'panel_usuarios' %}">Administrar usuarios y roles →</a>
+                    </div>
                     <div class="panel-tabla-sig-wrap">
                         <table class="panel-tabla-sig">
                             <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Grupo asignado</th><th>Gestionar</th></tr></thead>
@@ -426,7 +446,7 @@
                                     <td>{{ u.email|default:"—" }}</td>
                                     <td>{% if u.is_superuser %}<span class="pill pill--publicado">Administrador SIG</span>{% elif u.is_staff %}<span class="pill">Editor</span>{% else %}<span class="pill pill--borrador">Visitante</span>{% endif %}</td>
                                     <td>{% if u.is_superuser %}Todos los grupos{% elif u.perfilusuario %}{{ u.perfilusuario.grupo }}{% else %}Sin grupo{% endif %}</td>
-                                    <td><a href="{% url 'admin:auth_user_change' u.pk %}">Editar en Admin ↗</a></td>
+                                    <td><a href="{% url 'panel_usuarios' %}">Editar rol/grupo</a></td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -506,8 +526,15 @@
         });
     }
 
-    // Importar archivo SIG
+    // Importar archivo SIG (Capa nueva o Adicionar a existente)
     var formImp = document.getElementById("form-admin-importar");
+    var impDestSel = document.getElementById("imp-destino");
+    var wrapImpNom = document.getElementById("panel-wrap-imp-nombre");
+    if (impDestSel && wrapImpNom) {
+        impDestSel.addEventListener("change", function () {
+            wrapImpNom.hidden = Boolean(impDestSel.value);
+        });
+    }
     if (formImp) {
         formImp.addEventListener("submit", function (ev) {
             ev.preventDefault();
@@ -523,6 +550,7 @@
             if (nom) fd.append("nombre", nom);
             var grp = document.getElementById("imp-grupo").value;
             if (grp) fd.append("grupo_id", grp);
+            if (impDestSel && impDestSel.value) fd.append("capa_destino", impDestSel.value);
             fd.append("publicar", document.getElementById("imp-publicar").checked ? "1" : "0");
 
             fetch("/api/sig/capas/importar/", {
@@ -535,7 +563,7 @@
                 btn.disabled = false;
                 if (!res.ok) throw new Error(res.d.error || "No se pudo importar");
                 est.style.color = "#15803d";
-                est.textContent = "Capa «" + res.d.capa.nombre + "» importada (" + res.d.importadas + " elementos). Recargando...";
+                est.textContent = (res.d.anexadas ? "Adicionados " : "Importados ") + res.d.importadas + " elementos en «" + res.d.capa.nombre + "». Recargando...";
                 setTimeout(function () { window.location.href = "?modulo=capas"; }, 900);
             })
             .catch(function (err) {

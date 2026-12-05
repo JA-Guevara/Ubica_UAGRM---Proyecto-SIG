@@ -21,8 +21,13 @@
     <nav class="nav portal-nav" aria-label="Navegación principal">
         <a class="nav-link nav-activo" href="{% url 'home' %}">Mapa</a>
         <a class="nav-link" href="#office-list" id="nav-oficinas">Oficinas</a>
-        <a class="nav-link" href="{% url 'visor' %}">Visor SIG</a>
+        <a class="nav-link" href="{% url 'visor' %}">{% if user.is_authenticated and user.is_superuser %}Capas · ArcMap{% else %}Visor SIG{% endif %}</a>
         <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
+        {% if user.is_authenticated and user.is_superuser %}
+            <a class="nav-link" href="{% url 'panel_portal_config' %}">Portal</a>
+            <a class="nav-link" href="{% url 'panel_bitacora' %}">Bitácora</a>
+            <a class="nav-link" href="{% url 'panel_usuarios' %}">Usuarios</a>
+        {% endif %}
         <button class="btn btn--icono" type="button" data-accion="tema"
                 aria-label="{% if request.COOKIES.ubica_tema == 'dark' %}Cambiar a tema claro{% else %}Cambiar a tema oscuro{% endif %}">
             <span aria-hidden="true">☼</span>
@@ -41,8 +46,8 @@
     <aside class="portal-lateral" aria-label="Búsqueda de oficinas">
         <div class="portal-lateral-cab">
             <span class="portal-hero-kicker">UAGRM · Vicerrectorado · Capa 5</span>
-            <h1>¿Qué oficina buscas?</h1>
-            <p class="portal-subtitulo">Oficinas del Vicerrectorado en los predios de la UAGRM.</p>
+            <h1>{{ portal_cfg.titulo_portal }}</h1>
+            <p class="portal-subtitulo">{{ portal_cfg.subtitulo_portal }}</p>
 
             <div class="busqueda-campo">
                 <span aria-hidden="true">⌕</span>
@@ -52,6 +57,7 @@
             </div>
             <p class="busqueda-ayuda" id="search-help" role="status" aria-live="polite" hidden></p>
 
+            {% if portal_cfg.mostrar_filtros_sede %}
             <div class="filtros-sede" aria-label="Filtros por sede">
                 <button type="button" data-sede="" class="is-active">Todas · {{ total_publicados }}</button>
                 {% for sede in sedes %}
@@ -68,7 +74,9 @@
                     {% endif %}
                 {% endfor %}
             </div>
+            {% endif %}
 
+            {% if portal_cfg.mostrar_filtros_selects %}
             <div class="filtros-selects" aria-label="Filtrar por unidad o edificio">
                 <select id="filter-unidad" aria-label="Filtrar por unidad">
                     <option value="">Todas las unidades</option>
@@ -77,6 +85,7 @@
                     <option value="">Todos los edificios</option>
                 </select>
             </div>
+            {% endif %}
 
             <div class="portal-movil-accesos" aria-label="Accesos rápidos">
                 <a href="{% url 'visor' %}">Visor SIG</a>
@@ -135,20 +144,25 @@
                 <button type="button" id="locate-map" aria-label="Cerca de mí" title="Ubicación GPS o elegir punto en el mapa">◎</button>
             </div>
         </div>
+        {% if portal_cfg.mostrar_leyenda %}
         <aside class="mapa-leyenda">
             <strong>Leyenda</strong>
             {% for categoria in categorias %}
                 <span><i style="--leyenda-color: {{ categoria.color }}"></i>{{ categoria.nombre }}</span>
             {% endfor %}
-            <span><i class="leyenda-edificio"></i>Edificio del Vicerrectorado</span>
-            <span><i class="leyenda-campus"></i>Perímetro Campus UAGRM</span>
+            {% if portal_cfg.mostrar_edificios %}<span><i class="leyenda-edificio"></i>Edificio del Vicerrectorado</span>{% endif %}
+            {% if portal_cfg.mostrar_campus_uagrm %}<span><i class="leyenda-campus"></i>Perímetro Campus UAGRM</span>{% endif %}
             <span><i class="leyenda-ubicacion"></i>Tu ubicación</span>
         </aside>
+        {% endif %}
+        {% if portal_cfg.mostrar_coordenadas %}
         <div class="portal-coords" id="portal-coords" aria-live="off">WGS84 · Lat — · Lon —</div>
+        {% endif %}
         <p class="fuera-vista" id="outside-view" hidden></p>
         <p class="mapa-status" id="map-status" role="alert" hidden></p>
     </section>
 </div>
+{{ portal_cfg_dict|json_script:"portal-config" }}
 {% endblock %}
 
 {% block pie %}{% endblock %}

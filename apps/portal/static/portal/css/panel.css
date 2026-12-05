@@ -176,6 +176,8 @@
     color: var(--color-texto-titulo);
 }
 .panel-form-grid input[type="text"],
+.panel-form-grid input[type="password"],
+.panel-form-grid input[type="email"],
 .panel-form-grid input[type="file"],
 .panel-form-grid select {
     min-height: 38px;
@@ -184,6 +186,10 @@
     border-radius: var(--radio-sm);
     background: var(--color-superficie-2);
     color: var(--color-texto);
+}
+.alerta--exito {
+    background: var(--color-exito-suave);
+    color: var(--color-exito);
 }
 .panel-form-check {
     display: flex !important;

@@ -225,6 +225,7 @@ class HistorialCambio(models.Model):
         ('eliminar', 'Eliminar'),
         ('publicar', 'Publicar / retirar'),
         ('importar', 'Importar'),
+        ('anexar', 'Adicionar a capa'),
     ]
 
     capa_codigo = models.CharField('capa', max_length=80, db_index=True)

@@ -341,8 +341,9 @@ def api_sig_capa_importar(request):
         srid_csv = int(request.POST.get('srid') or 4326)
         grupo_id = request.POST.get('grupo_id')
         grupo = Grupo.objects.filter(pk=grupo_id).first() if grupo_id else None
+        capa_destino = (request.POST.get('capa_destino') or '').strip() or None
         publicar = str(request.POST.get('publicar', '1')).strip().lower() not in ('0', 'false', 'no')
-        capa, total = importar_archivo_capa(
+        capa_key, total = importar_archivo_capa(
             archivo,
             nombre=nombre,
             codigo=codigo,
@@ -350,12 +351,11 @@ def api_sig_capa_importar(request):
             grupo=grupo,
             srid_csv=srid_csv,
             capa_origen=(request.POST.get('capa') or '').strip() or None,
+            capa_destino=capa_destino,
+            publicar=publicar,
         )
-        if not publicar:
-            capa.publicada = False
-            capa.visible = False
-            capa.save(update_fields=['publicada', 'visible', 'actualizado_en'])
-        return _json({'capa': obtener_capa_meta(f'cap:{capa.codigo}', usuario=request.user), 'importadas': total}, status=201)
+        status_code = 200 if capa_destino else 201
+        return _json({'capa': obtener_capa_meta(capa_key, usuario=request.user), 'importadas': total, 'anexadas': bool(capa_destino)}, status=status_code)
     except PermissionDenied as exc:
         return _json({'error': str(exc)}, status=403)
     except (ValidationError, ValueError) as exc:
@@ -367,7 +367,7 @@ def api_sig_capa_propiedades(request, capa_key):
     try:
         _exigir_permiso_edicion(request.user, requiere_admin=True)
         if not capa_key.startswith('cap:'):
-            raise ValidationError('Las capas del núcleo tienen esquema fijo; solo se ajustan en /admin/.')
+            raise ValidationError('Las capas del núcleo tienen esquema fijo; edita sus atributos en las herramientas de Visor o Oficinas.')
         codigo = capa_key.split(':', 1)[1]
         capa = Capa.objects.get(codigo=codigo)
         datos = _cuerpo_json(request)

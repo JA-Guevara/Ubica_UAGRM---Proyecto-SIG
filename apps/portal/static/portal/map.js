@@ -72,6 +72,8 @@
 
     const mapasBaseEl = document.getElementById("mapas-base");
     const mapasBase = mapasBaseEl ? JSON.parse(mapasBaseEl.textContent) : {};
+    const portalCfgEl = document.getElementById("portal-config");
+    const portalCfg = portalCfgEl ? JSON.parse(portalCfgEl.textContent || "{}") : {};
     const cfgCalles = mapasBase.calles || {};
     const cfgSatelite = mapasBase.satelite || cfgCalles;
 
@@ -79,15 +81,19 @@
         maxZoom: Number(cfgCalles.zoom_max) || 19,
         attribution: cfgCalles.atribucion || "",
     });
-    if (cfgCalles.url) {
-        mapaBase.addTo(mapa);
-    }
-    capaMapa = mapaBase;
-
     const satelite = window.L.tileLayer(cfgSatelite.url || "", {
         maxZoom: Number(cfgSatelite.zoom_max) || 19,
         attribution: cfgSatelite.atribucion || "",
     });
+    const iniciaSatelite = portalCfg.mapa_base_inicial === "satelite";
+    if (iniciaSatelite && cfgSatelite.url) {
+        satelite.addTo(mapa);
+        capaMapa = satelite;
+        contenedor.classList.remove("mapa-modo-calles");
+    } else {
+        if (cfgCalles.url) mapaBase.addTo(mapa);
+        capaMapa = mapaBase;
+    }
 
     document.querySelectorAll("[data-base]").forEach(function (boton) {
         const claveBase = (boton.dataset.base === "satellite" || boton.dataset.base === "satelite")
@@ -96,6 +102,7 @@
         if (mapasBase[claveBase] && mapasBase[claveBase].nombre) {
             boton.textContent = mapasBase[claveBase].nombre;
         }
+        boton.classList.toggle("is-active", iniciaSatelite ? claveBase === "satelite" : claveBase === "calles");
         boton.addEventListener("click", function () {
             document.querySelectorAll("[data-base]").forEach(function (otro) {
                 otro.classList.toggle("is-active", otro === boton);
@@ -668,16 +675,22 @@
 
     function cargarCapasSincronizadas() {
         if (listaCapasUI) listaCapasUI.replaceChildren();
-        crearItemCapaPortal("Perímetro Campus UAGRM (45.5 ha)", "#991b1b", true, function (on) {
-            if (!capaCampus) return;
-            if (on) capaCampus.addTo(mapa);
-            else mapa.removeLayer(capaCampus);
-        });
-        crearItemCapaPortal("Edificios del Vicerrectorado", "#143560", true, function (on) {
-            if (!capaEdificios) return;
-            if (on) capaEdificios.addTo(mapa);
-            else mapa.removeLayer(capaEdificios);
-        });
+        const verCampusIni = portalCfg.mostrar_campus_uagrm !== false;
+        const verEdificiosIni = portalCfg.mostrar_edificios !== false;
+        if (verCampusIni) {
+            crearItemCapaPortal("Perímetro Campus UAGRM (45.5 ha)", "#991b1b", true, function (on) {
+                if (!capaCampus) return;
+                if (on) capaCampus.addTo(mapa);
+                else mapa.removeLayer(capaCampus);
+            });
+        }
+        if (verEdificiosIni) {
+            crearItemCapaPortal("Edificios del Vicerrectorado", "#143560", true, function (on) {
+                if (!capaEdificios) return;
+                if (on) capaEdificios.addTo(mapa);
+                else mapa.removeLayer(capaEdificios);
+            });
+        }
         crearItemCapaPortal("Oficinas del Vicerrectorado", "#8f1629", true, function (on) {
             if (!capaMarcadores) return;
             if (on) capaMarcadores.addTo(mapa);
@@ -769,7 +782,7 @@
             edificiosLista = datosEdificios.features || [];
             llenarFiltrosSelects();
 
-            if (contenedor.dataset.urlCampus) {
+            if (contenedor.dataset.urlCampus && portalCfg.mostrar_campus_uagrm !== false) {
                 fetch(contenedor.dataset.urlCampus)
                     .then(function (r) { return r.ok ? r.json() : null; })
                     .then(function (fcCampus) {
@@ -796,20 +809,22 @@
             }
 
             if (capaEdificios) mapa.removeLayer(capaEdificios);
-            capaEdificios = window.L.geoJSON(datosEdificios, {
-                style: {
-                    color: "var(--mapa-edificio-borde)",
-                    fillColor: "var(--mapa-edificio)",
-                    fillOpacity: 0.35,
-                    weight: 1.5,
-                },
-                onEachFeature: function (feature, layer) {
-                    const alias = feature.properties.alias || [];
-                    const etiqueta = alias[0] || feature.properties.nombre;
-                    if (etiqueta) layer.bindTooltip(etiqueta, { sticky: true });
-                    layer.bindPopup(crearVentanaEdificio(feature));
-                },
-            }).addTo(mapa);
+            if (portalCfg.mostrar_edificios !== false) {
+                capaEdificios = window.L.geoJSON(datosEdificios, {
+                    style: {
+                        color: "var(--mapa-edificio-borde)",
+                        fillColor: "var(--mapa-edificio)",
+                        fillOpacity: 0.35,
+                        weight: 1.5,
+                    },
+                    onEachFeature: function (feature, layer) {
+                        const alias = feature.properties.alias || [];
+                        const etiqueta = alias[0] || feature.properties.nombre;
+                        if (etiqueta) layer.bindTooltip(etiqueta, { sticky: true });
+                        layer.bindPopup(crearVentanaEdificio(feature));
+                    },
+                }).addTo(mapa);
+            }
 
             mapa.on("moveend zoomend", actualizarFueraDeVista);
             renderizarMarcadores(true);

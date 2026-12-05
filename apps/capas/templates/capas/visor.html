@@ -21,13 +21,19 @@
     </a>
     <nav class="nav" aria-label="Navegación del visor">
         <a class="nav-link" href="{% url 'home' %}">Portal público</a>
-        <a class="nav-link nav-activo" href="{% url 'visor' %}">Visor SIG</a>
+        <a class="nav-link nav-activo" href="{% url 'visor' %}">Capas · ArcMap</a>
+        {% if es_administrador %}
+            <a class="nav-link" href="{% url 'panel' %}">Oficinas</a>
+            <a class="nav-link" href="{% url 'panel_portal_config' %}">Portal</a>
+            <a class="nav-link" href="{% url 'panel_bitacora' %}">Bitácora</a>
+            <a class="nav-link" href="{% url 'panel_usuarios' %}">Usuarios</a>
+        {% elif puede_editar %}
+            <a class="nav-link" href="{% url 'panel' %}">Mis Oficinas</a>
+        {% endif %}
         <a class="nav-link" id="btn-abrir-layout" href="{% url 'visor_layout' %}" target="_blank" rel="noopener">Layout / PDF</a>
         <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
         <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar a tema oscuro">☼</button>
-        {% if user.is_authenticated and user.is_staff %}
-            <a class="btn btn--sm btn--primario" href="{% url 'panel' %}">Ir al panel</a>
-        {% else %}
+        {% if not user.is_authenticated or not user.is_staff %}
             <a class="btn btn--sm" href="{% url 'login' %}">Acceso del personal</a>
         {% endif %}
     </nav>
@@ -278,12 +284,17 @@
 
 <dialog id="dlg-importar" class="visor-dialogo tarjeta">
     <form id="form-importar-capa" class="dialogo-form">
-        <h2>Importar capa vectorial (RF-02)</h2>
+        <h2>Importar / Adicionar datos (Add Data · ArcMap)</h2>
         <p class="visor-ayuda">Admite .gpkg, .geojson, Shapefile en .zip, .kml, .kmz y .csv (con lat/lon). Se reproyecta a WGS84 (EPSG:4326).</p>
+        <label class="campo-etiqueta">Modo de importación
+            <select id="imp-destino" class="campo">
+                <option value="">Crear como capa nueva independiente</option>
+            </select>
+        </label>
         <label class="campo-etiqueta">Archivo vectorial
             <input id="imp-archivo" class="campo" type="file" accept=".gpkg,.geojson,.json,.zip,.kml,.kmz,.csv" required>
         </label>
-        <label class="campo-etiqueta">Nombre de la capa (opcional)
+        <label class="campo-etiqueta" id="wrap-imp-nombre">Nombre de la capa nueva (opcional)
             <input id="imp-nombre" class="campo" type="text">
         </label>
         <label class="campo-etiqueta">SRID origen (solo si importas CSV en UTM)
@@ -305,9 +316,11 @@
     <div class="dialogo-form">
         <h2 id="dlg-ficha-titulo">Entidad</h2>
         <div id="dlg-ficha-body" class="ficha-detalle-lista"></div>
+        <div id="dlg-ficha-edit-inline" hidden style="border-top: 1px solid var(--color-borde); padding-top: 10px; display: grid; gap: 8px;"></div>
         <div class="fila-inline">
             <a id="dlg-ficha-enlace" class="btn btn--sm btn--primario" href="#" hidden>Abrir ficha completa →</a>
             <a id="dlg-ficha-editar" class="btn btn--sm" href="#" hidden>Editar oficina en Panel ↗</a>
+            <button type="button" class="btn btn--sm" id="dlg-ficha-editar-inline-btn" hidden>Editar atributos aquí</button>
             <button type="button" class="btn btn--sm" id="dlg-ficha-cerrar">Cerrar</button>
         </div>
     </div>

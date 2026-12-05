@@ -197,5 +197,72 @@ class PanelTests(TestCase):
 
         resp = self.client.get(reverse("panel"))
         self.assertContains(resp, "Gestor de Capas")
-        self.assertContains(resp, "Cargar Mapas / Datos")
+        self.assertContains(resp, "Cargar / Adicionar Mapas")
         self.assertContains(resp, "Visualizar Mapa Global")
+        self.assertContains(resp, "Configurar Portal")
+        self.assertContains(resp, "Bitácora")
+        self.assertContains(resp, "Usuarios y Roles")
+        self.assertNotContains(resp, "/admin/")
+
+    def test_modulos_nativos_portal_bitacora_usuarios_y_nueva_oficina(self):
+        from django.contrib.auth import get_user_model
+        from apps.portal.models import ConfiguracionPortal
+
+        # Editor bloqueado en módulos exclusivos de administrador
+        self._iniciar_como(self._dato("editor_vice"))
+        self.assertEqual(self.client.get(reverse("panel_portal_config")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("panel_bitacora")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("panel_usuarios")).status_code, 403)
+
+        # Administrador configura Portal Público y verifica efecto inmediato en /
+        administrador = self._dato("administrador", "admin", "superusuario")
+        self._iniciar_como(administrador)
+        r_cfg = self.client.post(reverse("panel_portal_config"), {
+            "titulo_portal": "Mapa Institucional UAGRM",
+            "subtitulo_portal": "Unidades y dependencias",
+            "mapa_base_inicial": "satelite",
+            "mostrar_edificios": "on",
+            "mostrar_leyenda": "on",
+        })
+        self.assertEqual(r_cfg.status_code, 302)
+        self.assertEqual(ConfiguracionPortal.obtener().mapa_base_inicial, "satelite")
+
+        r_home = self.client.get(reverse("home"))
+        self.assertContains(r_home, "Mapa Institucional UAGRM")
+
+        # Crear usuario nativamente (sin /admin/)
+        grupo_vice = self._dato("editor_vice").perfilusuario.grupo
+        r_usr = self.client.post(reverse("panel_usuarios"), {
+            "accion": "crear",
+            "username": "editor_rectorado",
+            "email": "rectorado@uagrm.edu.bo",
+            "password": "ClaveSegura2026!",
+            "rol": "editor",
+            "grupo_id": str(grupo_vice.id),
+        })
+        self.assertEqual(r_usr.status_code, 302)
+        nuevo_u = get_user_model().objects.get(username="editor_rectorado")
+        self.assertTrue(nuevo_u.is_staff)
+        self.assertFalse(nuevo_u.is_superuser)
+        self.assertEqual(nuevo_u.perfilusuario.grupo_id, grupo_vice.id)
+
+        # Nueva oficina nativa (/panel/ambientes/nuevo/)
+        r_new = self.client.post(reverse("panel_crear"), {
+            "codigo": "REC-OF-TEST",
+            "nombre": "Secretaría General de Rectorado",
+            "tipo_ambiente": "OFICINA",
+            "piso": "0",
+            "lat": "-17.7763",
+            "lon": "-63.1945",
+            "publicado": "on",
+        })
+        self.assertEqual(r_new.status_code, 302)
+        self.assertTrue(Ambiente.objects.filter(codigo="REC-OF-TEST", publicado=True).exists())
+
+        # Bitácora muestra eventos recientes y exporta CSV
+        r_bit = self.client.get(reverse("panel_bitacora"))
+        self.assertContains(r_bit, "REC-OF-TEST")
+        self.assertContains(r_bit, "editor_rectorado")
+        r_csv = self.client.get(reverse("panel_bitacora"), {"formato": "csv"})
+        self.assertEqual(r_csv.status_code, 200)
+        self.assertIn("text/csv", r_csv["Content-Type"])

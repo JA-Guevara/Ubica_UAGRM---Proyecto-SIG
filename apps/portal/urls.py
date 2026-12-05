@@ -12,6 +12,10 @@ urlpatterns = [
     path('acceso/', acceso.AccesoView.as_view(), name='login'),
     path('salir/', acceso.salir, name='logout'),
     path('panel/', panel.panel_inicio, name='panel'),
+    path('panel/ambientes/nuevo/', panel.panel_crear, name='panel_crear'),
+    path('panel/portal/', panel.panel_portal_config, name='panel_portal_config'),
+    path('panel/bitacora/', panel.panel_bitacora, name='panel_bitacora'),
+    path('panel/usuarios/', panel.panel_usuarios, name='panel_usuarios'),
     path(
         'panel/ambientes/<str:codigo>/publicacion/',
         panel.panel_publicacion,

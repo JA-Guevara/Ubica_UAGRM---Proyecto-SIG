@@ -1,0 +1,143 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Usuarios y Roles | UbicaUAGRM{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'portal/css/panel.css' %}">{% endblock %}
+
+{% block encabezado %}
+<header class="encabezado panel-encabezado">
+    <a class="brand" href="{% url 'panel' %}">
+        <img class="brand-seal" src="{% static 'portal/images/uagrm-escudo-claro.png' %}" alt="">
+        <span class="marca"><strong>UbicaUAGRM</strong><small>Universidad Autónoma Gabriel René Moreno</small></span>
+    </a>
+    <nav class="nav panel-nav" aria-label="Navegación administrativa">
+        <a class="nav-link" href="{% url 'home' %}">Mapa público</a>
+        <a class="nav-link" href="{% url 'visor' %}">Capas · ArcMap</a>
+        <a class="nav-link" href="{% url 'panel' %}">Oficinas</a>
+        <a class="nav-link" href="{% url 'panel_portal_config' %}">Portal</a>
+        <a class="nav-link" href="{% url 'panel_bitacora' %}">Bitácora</a>
+        <a class="nav-link nav-activo" href="{% url 'panel_usuarios' %}">Usuarios</a>
+        <a class="nav-link" href="{% url 'api_docs' %}">API Docs</a>
+        <button class="btn btn--icono" type="button" data-accion="tema" aria-label="Cambiar tema">☼</button>
+        <span class="panel-usuario"><strong>{{ user.username }}</strong><small>Administrador SIG</small></span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn--sm" type="submit">Cerrar sesión</button></form>
+    </nav>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="panel-layout">
+    <aside class="panel-menu">
+        <nav aria-label="Secciones">
+            <strong>Centro SIG UAGRM</strong>
+            <span>Módulos de gestión</span>
+            <a href="{% url 'panel' %}">Oficinas</a>
+            <a href="{% url 'panel' %}?modulo=capas">Gestor de Capas</a>
+            <a href="{% url 'panel' %}?modulo=cargar">Cargar / Adicionar Mapas</a>
+            <span>Sistema y configuración</span>
+            <a href="{% url 'panel_portal_config' %}">Configurar Portal (/)</a>
+            <a href="{% url 'panel_bitacora' %}">Bitácora de cambios</a>
+            <a href="{% url 'panel_usuarios' %}" class="activo">Usuarios y Roles</a>
+            <span>Mapa y Cartografía</span>
+            <a href="{% url 'home' %}">Ver mapa público ↗</a>
+            <a href="{% url 'visor' %}">Estación ArcMap (/visor/) ↗</a>
+        </nav>
+    </aside>
+
+    <section class="panel-contenido">
+        <div class="panel-titulo">
+            <div>
+                <h1>Gestión de Usuarios, Roles y Grupos ({{ usuarios|length }})</h1>
+                <p>Crea cuentas de editores o administradores, asigna grupos de trabajo y controla accesos sin salir del sistema</p>
+            </div>
+        </div>
+
+        {% if messages %}
+            {% for msg in messages %}
+                <div class="alerta {% if msg.tags == 'error' %}alerta--error{% else %}alerta--exito{% endif %}" role="status" style="margin-top: 14px;">{{ msg }}</div>
+            {% endfor %}
+        {% endif %}
+
+        <article class="panel-tarjeta" style="margin-top: 16px;">
+            <h3>+ Crear nueva cuenta de usuario</h3>
+            <form method="post" class="panel-form-grid">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="crear">
+                <label>Nombre de usuario
+                    <input type="text" name="username" required placeholder="Ej.: editor_rectorado">
+                </label>
+                <label>Correo electrónico
+                    <input type="text" name="email" placeholder="nombre@uagrm.edu.bo">
+                </label>
+                <label>Contraseña inicial
+                    <input type="password" name="password" required placeholder="Mínimo 8 caracteres">
+                </label>
+                <label>Rol en el sistema
+                    <select name="rol">
+                        <option value="editor">Editor (edita su grupo y usa ArcMap)</option>
+                        <option value="admin">Administrador SIG (control total)</option>
+                        <option value="visitante">Visitante (sin acceso al panel)</option>
+                    </select>
+                </label>
+                <label>Grupo asignado (para editores)
+                    <select name="grupo_id">
+                        <option value="">— Sin grupo / Todos (Admin) —</option>
+                        {% for g in grupos %}
+                            <option value="{{ g.id }}">Grupo {{ g.id }} · {{ g.codigo }} ({{ g.tema }})</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <div style="display: flex; align-items: end;">
+                    <button type="submit" class="btn btn--primario">Crear usuario</button>
+                </div>
+            </form>
+        </article>
+
+        <div class="panel-tabla-sig-wrap">
+            <table class="panel-tabla-sig">
+                <thead>
+                    <tr>
+                        <th>Usuario / Correo</th>
+                        <th>Rol</th>
+                        <th>Grupo asignado</th>
+                        <th>Estado</th>
+                        <th>Guardar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                    <tr>
+                        <td>
+                            <strong>{{ u.username }}</strong><br>
+                            <small style="color: var(--color-texto-suave);">{{ u.email|default:"Sin correo" }}</small>
+                        </td>
+                        <td colspan="4">
+                            <form method="post" style="display: grid; grid-template-columns: 1.2fr 1.4fr .8fr auto; gap: 10px; align-items: center;">
+                                {% csrf_token %}
+                                <input type="hidden" name="accion" value="actualizar">
+                                <input type="hidden" name="user_id" value="{{ u.pk }}">
+                                <select name="rol" class="campo" style="min-height: 36px; padding: 4px 8px;">
+                                    <option value="admin" {% if u.is_superuser %}selected{% endif %}>Administrador SIG</option>
+                                    <option value="editor" {% if not u.is_superuser and u.is_staff %}selected{% endif %}>Editor de grupo</option>
+                                    <option value="visitante" {% if not u.is_staff %}selected{% endif %}>Visitante</option>
+                                </select>
+                                <select name="grupo_id" class="campo" style="min-height: 36px; padding: 4px 8px;">
+                                    <option value="">— Todos / Ninguno —</option>
+                                    {% for g in grupos %}
+                                        <option value="{{ g.id }}" {% if u.perfilusuario and u.perfilusuario.grupo_id == g.id %}selected{% endif %}>Grupo {{ g.id }} · {{ g.codigo }}</option>
+                                    {% endfor %}
+                                </select>
+                                <label style="display: flex; align-items: center; gap: 6px; font-size: 13px;">
+                                    <input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %}> Activo
+                                </label>
+                                <button type="submit" class="btn btn--sm btn--primario">Actualizar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -325,3 +325,84 @@ class MotorSigTests(TestCase):
         campus_feats = [f for f in fc['features'] if f.get('properties', {}).get('codigo') == 'CAMPUS']
         self.assertEqual(len(campus_feats), 1)
         self.assertGreater(campus_feats[0]['properties'].get('area_ha', 0), 40.0)
+
+    def test_append_a_capa_existente_y_oficinas_sys_ambientes(self):
+        self._login('admin')
+
+        # 1. Crear capa base mediante importación y luego adicionarle nuevas entidades (Append)
+        geo_base = json.dumps({
+            'type': 'FeatureCollection',
+            'features': [{
+                'type': 'Feature',
+                'geometry': {'type': 'Point', 'coordinates': [-63.1910, -17.7770]},
+                'properties': {'nombre': 'Punto Inicial'},
+            }],
+        }).encode('utf-8')
+        r1 = self.client.post(
+            reverse('api_sig_capa_importar'),
+            {'archivo': SimpleUploadedFile('base_pts.geojson', geo_base, content_type='application/json')},
+        )
+        self.assertEqual(r1.status_code, 201)
+        capa_key = r1.json()['capa']['key']
+        cod = r1.json()['capa']['codigo']
+
+        geo_extra = json.dumps({
+            'type': 'FeatureCollection',
+            'features': [{
+                'type': 'Feature',
+                'geometry': {'type': 'Point', 'coordinates': [-63.1912, -17.7772]},
+                'properties': {'nombre': 'Punto Rectorado Anexado', 'sector': 'Norte'},
+            }],
+        }).encode('utf-8')
+        r_app = self.client.post(
+            reverse('api_sig_capa_importar'),
+            {
+                'archivo': SimpleUploadedFile('extra_pts.geojson', geo_extra, content_type='application/json'),
+                'capa_destino': capa_key,
+            },
+        )
+        self.assertEqual(r_app.status_code, 200)
+        self.assertTrue(r_app.json()['anexadas'])
+        self.assertEqual(Capa.objects.get(codigo=cod).entidades.count(), 2)
+        self.assertTrue(HistorialCambio.objects.filter(capa_codigo=capa_key, accion='anexar').exists())
+
+        # 2. Adicionar oficinas externas (ej. Rectorado) directamente a sys:ambientes
+        geo_rectorado = json.dumps({
+            'type': 'FeatureCollection',
+            'features': [{
+                'type': 'Feature',
+                'geometry': {'type': 'Point', 'coordinates': [-63.1920, -17.7760]},
+                'properties': {'codigo': 'REC-001', 'nombre': 'Rectorado Central UAGRM', 'piso': 1},
+            }],
+        }).encode('utf-8')
+        r_rec = self.client.post(
+            reverse('api_sig_capa_importar'),
+            {
+                'archivo': SimpleUploadedFile('rectorado.geojson', geo_rectorado, content_type='application/json'),
+                'capa_destino': 'sys:ambientes',
+                'publicar': '1',
+            },
+        )
+        self.assertEqual(r_rec.status_code, 200)
+        self.assertTrue(Ambiente.objects.filter(codigo='REC-001', publicado=True).exists())
+
+        # 3. Rechazar geometría incompatible al intentar anexar polígono a capa de puntos
+        geo_poly = json.dumps({
+            'type': 'FeatureCollection',
+            'features': [{
+                'type': 'Feature',
+                'geometry': {
+                    'type': 'Polygon',
+                    'coordinates': [[[-63.191, -17.777], [-63.191, -17.778], [-63.190, -17.778], [-63.191, -17.777]]],
+                },
+                'properties': {'nombre': 'Poligono Erroneo'},
+            }],
+        }).encode('utf-8')
+        r_bad = self.client.post(
+            reverse('api_sig_capa_importar'),
+            {
+                'archivo': SimpleUploadedFile('poly.geojson', geo_poly, content_type='application/json'),
+                'capa_destino': 'sys:ambientes',
+            },
+        )
+        self.assertEqual(r_bad.status_code, 400)

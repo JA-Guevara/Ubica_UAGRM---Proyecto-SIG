@@ -62,8 +62,8 @@ def generar_esquema_openapi(base_url=''):
             '/api/sig/capas/importar/': {
                 'post': {
                     'tags': ['Motor de capas'],
-                    'summary': 'Importa GPKG, GeoJSON, Shapefile (.zip), KML/KMZ o CSV reproyectando a WGS84 (RF-02, RNF-02)',
-                    'responses': {'201': {'description': 'Capa importada'}, '400': {'description': 'Formato inválido o ráster rechazado'}},
+                    'summary': 'Importa GPKG, GeoJSON, Shapefile (.zip), KML/KMZ o CSV como capa nueva o adicionada a una existente (?capa_destino) (RF-02, RNF-02)',
+                    'responses': {'200': {'description': 'Entidades adicionadas a capa existente'}, '201': {'description': 'Nueva capa importada'}, '400': {'description': 'Formato inválido, geometría incompatible o ráster rechazado'}},
                 }
             },
             '/api/sig/capas/{capa_key}/geojson/': {
