@@ -35,4 +35,5 @@ urlpatterns = [
     path('api/sig/topologia/auditar/', views.api_sig_topologia_auditar, name='api_sig_topologia_auditar'),
     path('api/sig/topologia/reparar/', views.api_sig_topologia_reparar, name='api_sig_topologia_reparar'),
     path('api/sig/ruta/', views.api_sig_ruta, name='api_sig_ruta'),
+    path('api/sig/ejemplo/<str:nombre>/', views.api_sig_ejemplo, name='api_sig_ejemplo'),
 ]

@@ -1,0 +1,45 @@
+{
+  "type": "FeatureCollection",
+  "name": "areas_verdes_prueba",
+  "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-63.19555, -17.77575],
+          [-63.19495, -17.77575],
+          [-63.19495, -17.77630],
+          [-63.19555, -17.77630],
+          [-63.19555, -17.77575]
+        ]]
+      },
+      "properties": {
+        "codigo": "AV-CAMPUS-01",
+        "nombre": "Jardín Central Campus (Prueba)",
+        "tipo": "AREA_VERDE",
+        "estado": "activo"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-63.19660, -17.77695],
+          [-63.19600, -17.77695],
+          [-63.19600, -17.77745],
+          [-63.19660, -17.77745],
+          [-63.19660, -17.77695]
+        ]]
+      },
+      "properties": {
+        "codigo": "AV-CAMPUS-02",
+        "nombre": "Bosquecillo Sur Campus (Prueba)",
+        "tipo": "AREA_VERDE",
+        "estado": "activo"
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "type": "FeatureCollection",
+  "name": "centros_salud_campus_prueba",
+  "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-63.19485, -17.77582] },
+      "properties": {
+        "codigo": "SALUD-01",
+        "nombre": "Posta de Salud Campus Central (Prueba)",
+        "tipo": "POSTA",
+        "nivel": "Primer nivel",
+        "horario": "08:00 a 18:00",
+        "telefono": "336-5001"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-63.19048, -17.77872] },
+      "properties": {
+        "codigo": "SALUD-02",
+        "nombre": "Enfermería Módulo 145 (Prueba)",
+        "tipo": "ENFERMERIA",
+        "nivel": "Atención básica",
+        "horario": "08:30 a 16:30",
+        "telefono": "336-5002"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-63.19125, -17.77755] },
+      "properties": {
+        "codigo": "SALUD-03",
+        "nombre": "Tópico Médico Vicerrectorado (Prueba)",
+        "tipo": "TOPICO",
+        "nivel": "Primeros auxilios",
+        "horario": "08:00 a 15:30",
+        "telefono": "336-5003"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-63.19725, -17.77695] },
+      "properties": {
+        "codigo": "SALUD-04",
+        "nombre": "Consultorio Bienestar Estudiantil (Prueba)",
+        "tipo": "CONSULTORIO",
+        "nivel": "Atención médica",
+        "horario": "08:30 a 17:30",
+        "telefono": "336-5004"
+      }
+    }
+  ]
+}

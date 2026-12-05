@@ -1,0 +1,5 @@
+codigo,nombre,tipo,agente,x,y
+EXT-01,Extintor Pasillo Central (Prueba),EXTINTOR,PQS,479827.39,8034427.23
+EXT-02,Extintor Planta Baja M145 (Prueba),EXTINTOR,CO2,479812.10,8034284.50
+ENT-01,Ingreso Peatonal Campus Norte (Prueba),ENTRADA,Acceso,479360.00,8034605.00
+RAMPA-01,Rampa Accesible Vicerrectorado (Prueba),RAMPA,Universal,479725.00,8034375.00

@@ -400,7 +400,15 @@
 <dialog id="dlg-importar" class="visor-dialogo tarjeta">
     <form id="form-importar-capa" class="dialogo-form">
         <h2>Importar / Adicionar datos (Add Data · ArcMap)</h2>
-        <p class="visor-ayuda">Admite .gpkg, .geojson, Shapefile en .zip, .kml, .kmz y .csv (con lat/lon). Se reproyecta a WGS84 (EPSG:4326).</p>
+        <p class="visor-ayuda">Admite .gpkg, .geojson, Shapefile en .zip, .kml, .kmz y .csv (con lat/lon). Se reproyecta a WGS84 (EPSG:4326). Los proyectos .qgs/.qgz de QGIS deben exportarse primero como GeoJSON o GeoPackage.</p>
+        <div class="bloque-herramienta" style="padding: 8px 10px;">
+            <strong style="font-size: 12px;">Descargar capas de prueba listas para cargar:</strong>
+            <div class="fila-inline">
+                <a class="btn-mini" href="{% url 'api_sig_ejemplo' 'centros_salud' %}" download>Centros de salud (.geojson)</a>
+                <a class="btn-mini" href="{% url 'api_sig_ejemplo' 'areas_verdes' %}" download>Áreas verdes (.geojson)</a>
+                <a class="btn-mini" href="{% url 'api_sig_ejemplo' 'extintores_utm' %}" download>Seguridad (.csv UTM)</a>
+            </div>
+        </div>
         <label class="campo-etiqueta">Modo de importación
             <select id="imp-destino" class="campo">
                 <option value="">Crear como capa nueva independiente</option>

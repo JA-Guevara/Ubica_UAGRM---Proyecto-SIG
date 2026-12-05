@@ -407,6 +407,26 @@ class MotorSigTests(TestCase):
         )
         self.assertEqual(r_bad.status_code, 400)
 
+        # 4. Rechazo didáctico de proyectos QGIS .qgs/.qgz y descarga + carga de capas de prueba
+        qgs_buf = io.BytesIO()
+        with zipfile.ZipFile(qgs_buf, 'w') as zf:
+            zf.writestr('proyecto.qgs', '<qgis></qgis>')
+        r_qgs = self.client.post(
+            reverse('api_sig_capa_importar'),
+            {'archivo': SimpleUploadedFile('vicerrectorado.qgz.zip', qgs_buf.getvalue(), content_type='application/zip')},
+        )
+        self.assertEqual(r_qgs.status_code, 400)
+        self.assertIn('proyecto de qgis', r_qgs.json()['error'].lower())
+
+        r_dl = self.client.get(reverse('api_sig_ejemplo', args=['centros_salud']))
+        self.assertEqual(r_dl.status_code, 200)
+        r_imp_ej = self.client.post(
+            reverse('api_sig_capa_importar'),
+            {'archivo': SimpleUploadedFile('centros_salud.geojson', r_dl.content, content_type='application/json')},
+        )
+        self.assertEqual(r_imp_ej.status_code, 201)
+        self.assertEqual(r_imp_ej.json()['importadas'], 4)
+
     def test_geoprocesos_postgis_y_estadisticas(self):
         self._login('admin')
 

@@ -781,3 +781,25 @@ def api_sig_ruta(request):
         )
     except (ValidationError, KeyError, ValueError, TypeError) as exc:
         return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+EJEMPLOS_SIG_DESCARGA = {
+    'centros_salud': ('centros_salud_campus_prueba.geojson', 'application/geo+json; charset=utf-8'),
+    'areas_verdes': ('areas_verdes_prueba.geojson', 'application/geo+json; charset=utf-8'),
+    'extintores_utm': ('extintores_seguridad_utm20s.csv', 'text/csv; charset=utf-8'),
+}
+
+
+@require_GET
+def api_sig_ejemplo(request, nombre):
+    """Entrega archivos vectoriales de ejemplo listos para probar la importación multi-formato."""
+    item = EJEMPLOS_SIG_DESCARGA.get(nombre)
+    if not item:
+        return _json({'error': 'Archivo de ejemplo no encontrado.'}, status=404)
+    archivo_nombre, mime = item
+    ruta = Path(settings.BASE_DIR) / 'data' / 'ejemplos' / archivo_nombre
+    if not ruta.is_file():
+        return _json({'error': 'Archivo de ejemplo no disponible en el servidor.'}, status=404)
+    resp = HttpResponse(ruta.read_bytes(), content_type=mime)
+    resp['Content-Disposition'] = f'attachment; filename="{archivo_nombre}"'
+    return resp

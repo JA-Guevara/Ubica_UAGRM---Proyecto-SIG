@@ -282,8 +282,14 @@
                     <article class="panel-tarjeta">
                         <h3>Importar archivo SIG externo (GPKG, GeoJSON, SHP .zip, KML, CSV)</h3>
                         <p style="margin: 0; color: var(--color-texto-suave); font-size: 13px;">
-                            Las capas importadas se reproyectan automáticamente a WGS84 (EPSG:4326) y quedan almacenadas en PostGIS listas para visualizarse o publicarse.
+                            Las capas importadas se reproyectan automáticamente a WGS84 (EPSG:4326) y quedan almacenadas en PostGIS listas para visualizarse o publicarse. (Los archivos .qgs/.qgz de QGIS son proyectos sin geometrías: expórtalos antes a GeoJSON o GeoPackage).
                         </p>
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 12px; align-items: center;">
+                            <strong>Ejemplos listos para probar:</strong>
+                            <a href="{% url 'api_sig_ejemplo' 'centros_salud' %}" download>Centros de salud (.geojson)</a> ·
+                            <a href="{% url 'api_sig_ejemplo' 'areas_verdes' %}" download>Áreas verdes (.geojson)</a> ·
+                            <a href="{% url 'api_sig_ejemplo' 'extintores_utm' %}" download>Puntos seguridad (.csv UTM 20S)</a>
+                        </div>
                         <form id="form-admin-importar" class="panel-form-grid" enctype="multipart/form-data">
                             <label style="grid-column: 1 / -1;">Modo de carga (Capa nueva o Adicionar / Append a existente)
                                 <select name="capa_destino" id="imp-destino">

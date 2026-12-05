@@ -153,6 +153,13 @@ def _extraer_archivo_de_zip(ruta_zip, destino_dir):
     for ext in ('.shp', '.gpkg', '.geojson', '.json', '.kml'):
         candidatos.extend(Path(destino_dir).rglob(f'*{ext}'))
     if not candidatos:
+        qgis_proj = list(Path(destino_dir).rglob('*.qgs')) + list(Path(destino_dir).rglob('*.qgz'))
+        if qgis_proj:
+            raise ValidationError(
+                'Este archivo es un proyecto de QGIS (.qgs/.qgz) que solo guarda estilos y rutas externas; '
+                'no contiene las geometrías reales. En QGIS haz clic derecho sobre tu capa → Exportar → '
+                'Guardar objetos como GeoJSON (.geojson) o GeoPackage (.gpkg) y sube ese archivo.'
+            )
         raise ValidationError('El archivo .zip no contiene un Shapefile (.shp), GeoPackage, GeoJSON ni KML válido.')
     return candidatos[0]
 
@@ -518,6 +525,11 @@ def importar_archivo_capa(
         raise ValidationError(
             'Solo se admiten datos vectoriales (GPKG, GeoJSON, Shapefile .zip, KML/KMZ o CSV); '
             'los archivos ráster no están permitidos (RNF-02).'
+        )
+    if ext in ('.qgs', '.qgz'):
+        raise ValidationError(
+            'Los archivos .qgs/.qgz son proyectos de QGIS (solo configuración visual), no archivos de datos geográficos. '
+            'En QGIS exporta tu capa como GeoJSON (.geojson) o GeoPackage (.gpkg) y súbela aquí.'
         )
     if ext not in ('.gpkg', '.geojson', '.json', '.zip', '.kml', '.kmz', '.csv'):
         raise ValidationError(
