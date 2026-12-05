@@ -143,5 +143,80 @@ def generar_esquema_openapi(base_url=''):
                     'responses': {'200': {'description': 'Totales por capa'}},
                 }
             },
+            '/api/sig/capas/{capa_key}/estadisticas/': {
+                'get': {
+                    'tags': ['Estadísticas espaciales'],
+                    'summary': 'Estadísticas descriptivas, BBOX WGS84 y desglose por categorías de la capa',
+                    'parameters': [{'name': 'capa_key', 'in': 'path', 'required': True, 'schema': {'type': 'string'}}],
+                    'responses': {'200': {'description': 'Métricas geométricas y resumen por categoría'}},
+                }
+            },
+            '/api/sig/geoprocesos/buffer/': {
+                'post': {
+                    'tags': ['Geoprocesamiento PostGIS'],
+                    'summary': 'Buffer vectorial en metros geodésicos (ST_Buffer) con disolución opcional y guardado como capa',
+                    'responses': {'200': {'description': 'Vista previa GeoJSON'}, '201': {'description': 'Capa persistida en PostGIS'}},
+                }
+            },
+            '/api/sig/geoprocesos/union-espacial/': {
+                'post': {
+                    'tags': ['Geoprocesamiento PostGIS'],
+                    'summary': 'Unión espacial / Estadística Zonal (ST_Intersects): conteo y densidad por polígono',
+                    'responses': {'200': {'description': 'Tabla zonal y FeatureCollection'}, '201': {'description': 'Capa persistida'}},
+                }
+            },
+            '/api/sig/geoprocesos/interseccion/': {
+                'post': {
+                    'tags': ['Geoprocesamiento PostGIS'],
+                    'summary': 'Intersección (ST_Intersection), Recorte (Clip) o Diferencia (ST_Difference)',
+                    'responses': {'200': {'description': 'Geometrías resultantes'}, '201': {'description': 'Capa persistida'}},
+                }
+            },
+            '/api/sig/geoprocesos/centroides/': {
+                'post': {
+                    'tags': ['Geoprocesamiento PostGIS'],
+                    'summary': 'Extrae puntos interiores garantizados (ST_PointOnSurface) de polígonos o líneas',
+                    'responses': {'200': {'description': 'Capa de puntos'}, '201': {'description': 'Capa persistida'}},
+                }
+            },
+            '/api/sig/coordenadas/transformar/': {
+                'get': {
+                    'tags': ['Coordenadas EPSG:32720'],
+                    'summary': 'Convierte coordenadas entre WGS84 (EPSG:4326) y UTM Zona 20S (EPSG:32720) en PostGIS',
+                    'parameters': [
+                        {'name': 'x', 'in': 'query', 'required': True, 'schema': {'type': 'number'}},
+                        {'name': 'y', 'in': 'query', 'required': True, 'schema': {'type': 'number'}},
+                        {'name': 'srid', 'in': 'query', 'schema': {'type': 'integer', 'enum': [4326, 32720]}},
+                    ],
+                    'responses': {'200': {'description': 'Coordenadas duales WGS84 y UTM 20S'}},
+                }
+            },
+            '/api/sig/topologia/auditar/': {
+                'get': {
+                    'tags': ['Topología y Calidad'],
+                    'summary': 'Audita validez geométrica (ST_IsValid), solapamientos, duplicados y oficinas desfasadas',
+                    'responses': {'200': {'description': 'Reporte topológico PostGIS'}, '403': {'description': 'Solo personal autorizado'}},
+                }
+            },
+            '/api/sig/topologia/reparar/': {
+                'post': {
+                    'tags': ['Topología y Calidad'],
+                    'summary': 'Repara geometrías inválidas (ST_MakeValid) o vincula oficinas dentro de edificios (solo Admin)',
+                    'responses': {'200': {'description': 'Conteo de correcciones realizadas'}, '403': {'description': 'Solo administrador'}},
+                }
+            },
+            '/api/sig/ruta/': {
+                'get': {
+                    'tags': ['Redes y Ruteo'],
+                    'summary': 'Calcula la ruta peatonal óptima (Dijkstra sobre sys:vias o geodésica directa)',
+                    'parameters': [
+                        {'name': 'origen_lat', 'in': 'query', 'required': True, 'schema': {'type': 'number'}},
+                        {'name': 'origen_lon', 'in': 'query', 'required': True, 'schema': {'type': 'number'}},
+                        {'name': 'destino_lat', 'in': 'query', 'required': True, 'schema': {'type': 'number'}},
+                        {'name': 'destino_lon', 'in': 'query', 'required': True, 'schema': {'type': 'number'}},
+                    ],
+                    'responses': {'200': {'description': 'Ruta GeoJSON con distancia en m y tiempo estimado a pie'}},
+                }
+            },
         },
     }

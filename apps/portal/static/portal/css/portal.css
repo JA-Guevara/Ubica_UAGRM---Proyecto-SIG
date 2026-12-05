@@ -248,6 +248,33 @@
     background: var(--color-acento-suave);
 }
 
+.ventana-oficina-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.ventana-oficina .btn-popup-ruta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: var(--radio-sm);
+    border: 1px solid var(--color-marca);
+    background: var(--color-superficie-2);
+    color: var(--color-texto-titulo);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ventana-oficina .btn-popup-ruta:hover {
+    background: var(--color-marca-suave);
+    border-color: var(--color-oro);
+}
+
 .portal-movil-accesos {
     display: none;
 }

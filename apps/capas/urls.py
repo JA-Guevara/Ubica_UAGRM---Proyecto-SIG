@@ -26,4 +26,13 @@ urlpatterns = [
     path('api/sig/consultar/ubicacion/', views.api_sig_sel_ubicacion, name='api_sig_sel_ubicacion'),
     path('api/sig/consultar/buffer/', views.api_sig_buffer, name='api_sig_buffer'),
     path('api/sig/infraestructura/', views.api_sig_infraestructura, name='api_sig_infraestructura'),
+    path('api/sig/capas/<str:capa_key>/estadisticas/', views.api_sig_capa_estadisticas, name='api_sig_capa_estadisticas'),
+    path('api/sig/geoprocesos/buffer/', views.api_sig_geo_buffer, name='api_sig_geo_buffer'),
+    path('api/sig/geoprocesos/union-espacial/', views.api_sig_geo_union, name='api_sig_geo_union'),
+    path('api/sig/geoprocesos/interseccion/', views.api_sig_geo_interseccion, name='api_sig_geo_interseccion'),
+    path('api/sig/geoprocesos/centroides/', views.api_sig_geo_centroides, name='api_sig_geo_centroides'),
+    path('api/sig/coordenadas/transformar/', views.api_sig_coord_transformar, name='api_sig_coord_transformar'),
+    path('api/sig/topologia/auditar/', views.api_sig_topologia_auditar, name='api_sig_topologia_auditar'),
+    path('api/sig/topologia/reparar/', views.api_sig_topologia_reparar, name='api_sig_topologia_reparar'),
+    path('api/sig/ruta/', views.api_sig_ruta, name='api_sig_ruta'),
 ]

@@ -15,6 +15,7 @@
     let capaEdificios = null;
     let capaMarcadores = null;
     let capaSeleccion = null;
+    let capaRutaPortal = null;
     const capasExtraLeaflet = new Map();
     let ubicacionUsuario = null;
     let modoElegirUbicacion = false;
@@ -250,6 +251,61 @@
 
     if (locateBtn) locateBtn.addEventListener("click", obtenerUbicacion);
 
+    function trazarRutaHacia(ambiente) {
+        if (!ambiente || !ambiente.geometry || !ambiente.geometry.coordinates) return;
+        const destLon = ambiente.geometry.coordinates[0];
+        const destLat = ambiente.geometry.coordinates[1];
+        const usaUbicacionPropia = Boolean(ubicacionUsuario);
+        const origLatLng = usaUbicacionPropia ? ubicacionUsuario.getLatLng() : { lat: -17.7763, lng: -63.1945 };
+        if (!usaUbicacionPropia && mapa) {
+            if (ubicacionUsuario) mapa.removeLayer(ubicacionUsuario);
+            ubicacionUsuario = window.L.circleMarker([origLatLng.lat, origLatLng.lng], {
+                radius: 7,
+                color: "var(--color-fondo)",
+                weight: 2.5,
+                fillColor: "var(--color-foco)",
+                fillOpacity: 1,
+            }).addTo(mapa);
+            ubicacionUsuario.bindTooltip("Campus Central (referencia)", { direction: "top" });
+        }
+        const qs = "?origen_lat=" + encodeURIComponent(origLatLng.lat)
+            + "&origen_lon=" + encodeURIComponent(origLatLng.lng)
+            + "&destino_lat=" + encodeURIComponent(destLat)
+            + "&destino_lon=" + encodeURIComponent(destLon);
+        fetch("/api/sig/ruta/" + qs)
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.error) throw new Error(d.error);
+                if (capaRutaPortal) mapa.removeLayer(capaRutaPortal);
+                capaRutaPortal = window.L.geoJSON(d.geojson, {
+                    style: {
+                        color: "var(--color-acento)",
+                        weight: 4.5,
+                        dashArray: d.modo === "red_peatonal" ? "" : "7 6",
+                    },
+                }).addTo(mapa);
+                if (capaRutaPortal.getBounds && capaRutaPortal.getBounds().isValid()) {
+                    mapa.fitBounds(capaRutaPortal.getBounds(), { padding: [55, 55], maxZoom: 18 });
+                }
+                const tramos = (d.tramos_usados && d.tramos_usados.length)
+                    ? (" · Vías: " + d.tramos_usados.join(" → "))
+                    : "";
+                const origenTxt = usaUbicacionPropia ? "desde tu ubicación" : "desde Campus Central (usa ◎ para cambiar tu origen)";
+                mostrarMensajeEstado(
+                    "Ruta a «" + ambiente.properties.nombre + "» " + origenTxt + ": "
+                    + d.distancia_m + " m (~" + d.tiempo_min + " min a pie)" + tramos,
+                    [{
+                        label: "Limpiar ruta",
+                        onClick: function () {
+                            if (capaRutaPortal) { mapa.removeLayer(capaRutaPortal); capaRutaPortal = null; }
+                            if (estadoMapa) estadoMapa.hidden = true;
+                        }
+                    }]
+                );
+            })
+            .catch(function () {});
+    }
+
     function crearVentana(ambiente) {
         const propiedades = ambiente.properties;
         const unidad = propiedades.unidad || {};
@@ -301,10 +357,24 @@
             contenedorPopup.appendChild(tramites);
         }
 
+        const accionesPop = document.createElement("div");
+        accionesPop.className = "ventana-oficina-acciones";
+
+        const btnRuta = document.createElement("button");
+        btnRuta.type = "button";
+        btnRuta.className = "btn-popup-ruta";
+        btnRuta.textContent = "Cómo llegar";
+        btnRuta.addEventListener("click", function () {
+            trazarRutaHacia(ambiente);
+        });
+        accionesPop.appendChild(btnRuta);
+
         const enlace = document.createElement("a");
         enlace.href = propiedades.url_ficha;
         enlace.textContent = "Ver ficha completa →";
-        contenedorPopup.appendChild(enlace);
+        accionesPop.appendChild(enlace);
+
+        contenedorPopup.appendChild(accionesPop);
 
         return contenedorPopup;
     }
@@ -560,10 +630,31 @@
     const coordsEl = document.getElementById("portal-coords");
     const fitAllBtn = document.getElementById("fit-all-map");
 
+    function latLonAUtm20S(lat, lon) {
+        const a = 6378137.0, f = 1 / 298.257223563, k0 = 0.9996;
+        const e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+        const phi = lat * Math.PI / 180, lam = lon * Math.PI / 180, lam0 = -63.0 * Math.PI / 180;
+        const sPhi = Math.sin(phi), cPhi = Math.cos(phi), tPhi = Math.tan(phi);
+        const N = a / Math.sqrt(1 - e2 * sPhi * sPhi);
+        const T = tPhi * tPhi, C = ep2 * cPhi * cPhi, A = cPhi * (lam - lam0);
+        const M = a * (
+            (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256) * phi
+            - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 * e2 * e2 / 1024) * Math.sin(2 * phi)
+            + (15 * e2 * e2 / 256 + 45 * e2 * e2 * e2 / 1024) * Math.sin(4 * phi)
+            - (35 * e2 * e2 * e2 / 3072) * Math.sin(6 * phi)
+        );
+        const este = k0 * N * (A + (1 - T + C) * Math.pow(A, 3) / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120) + 500000.0;
+        let norte = k0 * (M + N * tPhi * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720));
+        if (lat < 0) norte += 10000000.0;
+        return { este: este, norte: norte };
+    }
+
     if (coordsEl) {
         mapa.on("mousemove", function (ev) {
             if (!ev || !ev.latlng) return;
-            coordsEl.textContent = "WGS84 · Lat " + ev.latlng.lat.toFixed(5) + " · Lon " + ev.latlng.lng.toFixed(5);
+            const utm = latLonAUtm20S(ev.latlng.lat, ev.latlng.lng);
+            coordsEl.textContent = "WGS84: " + ev.latlng.lat.toFixed(5) + ", " + ev.latlng.lng.toFixed(5)
+                + " · UTM 20S: E " + utm.este.toFixed(0) + ", N " + utm.norte.toFixed(0);
         });
     }
 

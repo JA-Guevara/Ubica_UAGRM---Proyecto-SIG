@@ -171,6 +171,106 @@
     background: var(--color-marca-suave);
 }
 
+.btn-mini.is-active {
+    background: var(--grad-primario);
+    color: #ffffff;
+    border-color: transparent;
+}
+
+.capa-opacidad-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--color-texto-suave);
+    margin-left: auto;
+}
+
+.capa-opacidad-slider {
+    width: 68px;
+    accent-color: var(--color-acento);
+    cursor: pointer;
+}
+
+.stats-modal-body {
+    display: grid;
+    gap: 10px;
+    max-height: 62vh;
+    overflow-y: auto;
+    font-size: 13px;
+}
+
+.stats-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+}
+
+.stats-kpi {
+    padding: 8px 10px;
+    border: 1px solid var(--color-borde);
+    border-left: 3px solid var(--color-marca);
+    border-radius: var(--radio-sm);
+    background: var(--color-superficie-2);
+}
+
+.stats-kpi strong {
+    display: block;
+    font-size: 15px;
+    color: var(--color-texto-titulo);
+}
+
+.stats-kpi span {
+    font-size: 11px;
+    color: var(--color-texto-suave);
+}
+
+.stats-barras {
+    display: grid;
+    gap: 6px;
+}
+
+.stats-barra-fila {
+    display: grid;
+    grid-template-columns: 115px 1fr 38px;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+}
+
+.stats-barra-pista {
+    height: 9px;
+    border-radius: 999px;
+    background: var(--color-borde);
+    overflow: hidden;
+}
+
+.stats-barra-relleno {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--grad-primario);
+}
+
+.attr-regla-extra {
+    display: grid;
+    grid-template-columns: 1fr 68px 1fr auto;
+    gap: 4px;
+    align-items: center;
+}
+
+.etiqueta-capa-perm {
+    background: rgba(11, 28, 56, 0.88);
+    color: #ffffff;
+    border: 1px solid var(--color-oro);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.topo-badge-ok { color: var(--color-exito); font-weight: 700; font-size: 12px; }
+.topo-badge-warn { color: var(--color-error); font-weight: 700; font-size: 12px; }
+
 .visor-leyenda, .bloque-herramienta {
     border: 1px solid var(--color-borde);
     border-top: 2px solid var(--color-acento);

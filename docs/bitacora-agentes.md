@@ -136,3 +136,13 @@ Cada agente agrega su cierre al final, con el formato que indica su tarea. No se
   - Nuevo modelo `ConfiguracionPortal` (`panel_portal_config`) que gobierna en tiempo real qué muestra el portal público `/` (título, subtítulo, mapa base inicial, edificios, perímetro Campus, filtros, coordenadas, leyenda y capas).
   - Módulos nativos `panel_bitacora` (filtros + exportación CSV) y `panel_usuarios` (alta de cuentas, rol Administrador/Editor/Visitante, grupo y estado activo) protegidos por `is_superuser`.
 - Mejoras propuestas: ninguna
+
+### Suite SIG avanzada: Geoprocesamiento PostGIS, Topología, UTM 20S, Cartografía y Ruteo · 2026-12-05 · Coordinador
+- Archivos: `apps/capas/{geoprocesos.py,redes.py,consultas.py,views.py,urls.py,openapi.py,templates/capas/visor.html,static/capas/{visor.js,visor.css},tests/test_sig.py}`, `apps/portal/static/portal/{map.js,css/portal.css}`.
+- Cambios principales:
+  - **Geoprocesamiento PostGIS (`geoprocesos.py`):** Buffer vectorial (`ST_Buffer` + disolución `ST_UnaryUnion`), Unión Espacial / Estadística Zonal (`ST_Intersects` conteo + densidad/1000 m²), Superposición (`ST_Intersection`, Clip `recortar`, `ST_Difference`) y Centroides garantizados (`ST_PointOnSurface`), con previsualización inmediata y guardado opcional como nueva `Capa` en PostGIS (`HistorialCambio`).
+  - **Auditoría y reparación topológica (`geoprocesos.py`):** Detección PostGIS de geometrías inválidas (`ST_IsValidReason`), solapamientos de polígonos (> 0.5 m²), oficinas desfasadas (> 10 m) o sin edificio contenedor y duplicados (< 0.5 m), con reparación automática (`ST_MakeValid` y auto-vinculación de oficinas).
+  - **Cartografía avanzada y UTM 20S (`visor.html`, `visor.js`, `visor.css`):** Coordenadas duales en vivo (`WGS84` + `UTM Zona 20S EPSG:32720`), herramienta **Ir a XY** vía `ST_Transform`, opacidad por capa, etiquetas permanentes (`Etiq`), modal **Estadísticas espaciales** (`Stats` con KPIs, BBOX y barras por categoría), mapa de calor Canvas (`Calor` en capas puntuales) y **Query Builder multi-regla** (`+ Condición`).
+  - **Ruteo peatonal (`redes.py`, `map.js`, `visor.js`):** Cálculo Dijkstra en metros sobre `sys:vias` (con preferencia accesible opcional) y fallback geodésico directo, integrado como **"Cómo llegar"** en `/` y **"Ruta A → B"** en `/visor/`.
+  - Corrección en `buffer_y_cercana` (`consultas.py`) para pasar `usuario=usuario` a `obtener_capa_meta`.
+- Mejoras propuestas: ninguna

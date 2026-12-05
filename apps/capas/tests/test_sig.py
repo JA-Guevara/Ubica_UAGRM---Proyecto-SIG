@@ -406,3 +406,185 @@ class MotorSigTests(TestCase):
             },
         )
         self.assertEqual(r_bad.status_code, 400)
+
+    def test_geoprocesos_postgis_y_estadisticas(self):
+        self._login('admin')
+
+        # 1. Buffer vectorial + disolución + persistencia en PostGIS
+        r_buf = self.client.post(
+            reverse('api_sig_geo_buffer'),
+            data=json.dumps({
+                'capa': 'sys:ambientes',
+                'radio_m': 40,
+                'disolver': True,
+                'guardar_como': 'Area Influencia 40m',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(r_buf.status_code, 201)
+        self.assertEqual(r_buf.json()['total'], 1)
+        self.assertIsNotNone(r_buf.json()['capa_guardada'])
+        capa_buf_key = r_buf.json()['capa_guardada']['key']
+
+        # 2. Unión espacial (Spatial Join): oficinas contenidas por edificio
+        r_join = self.client.post(
+            reverse('api_sig_geo_union'),
+            data=json.dumps({
+                'capa_poligonos': 'sys:edificios',
+                'capa_objetivo': 'sys:ambientes',
+                'guardar_como': 'Resumen Oficinas Edificio',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(r_join.status_code, 201)
+        self.assertGreaterEqual(r_join.json()['total_coincidencias'], 3)
+        tabla_join = {r['codigo']: r for r in r_join.json()['tabla']}
+        self.assertGreaterEqual(tabla_join['M145']['conteo'], 2)
+
+        # 3. Intersección / Recorte (Clip) entre buffer y edificios
+        r_int = self.client.post(
+            reverse('api_sig_geo_interseccion'),
+            data=json.dumps({
+                'capa_entrada': 'sys:ambientes',
+                'capa_mascara': capa_buf_key,
+                'modo': 'recortar',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(r_int.status_code, 200)
+        self.assertGreaterEqual(r_int.json()['total'], 3)
+
+        # 4. Centroides (ST_PointOnSurface)
+        r_ctr = self.client.post(
+            reverse('api_sig_geo_centroides'),
+            data=json.dumps({'capa': 'sys:edificios'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_ctr.status_code, 200)
+        self.assertEqual(r_ctr.json()['total'], 2)
+
+        # 5. Estadísticas espaciales de capa
+        r_stats = self.client.get(reverse('api_sig_capa_estadisticas', args=['sys:edificios']))
+        self.assertEqual(r_stats.status_code, 200)
+        stats = r_stats.json()
+        self.assertEqual(stats['total'], 2)
+        self.assertEqual(len(stats['bbox_wgs84']), 4)
+        self.assertGreater(stats['metricas']['area_total_m2'], 1000)
+
+    def test_coordenadas_utm20s_topologia_y_ruteo(self):
+        # 1. Transformación WGS84 <-> UTM Zona 20S (EPSG:32720)
+        r_tr1 = self.client.get(
+            reverse('api_sig_coord_transformar'),
+            {'x': '-63.190317', 'y': '-17.777439', 'srid': '4326'},
+        )
+        self.assertEqual(r_tr1.status_code, 200)
+        utm = r_tr1.json()['utm20s']
+        self.assertGreater(utm['este_m'], 470000)
+        self.assertGreater(utm['norte_m'], 8030000)
+
+        r_tr2 = self.client.post(
+            reverse('api_sig_coord_transformar'),
+            data=json.dumps({'x': utm['este_m'], 'y': utm['norte_m'], 'srid': 32720}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_tr2.status_code, 200)
+        self.assertAlmostEqual(r_tr2.json()['wgs84']['lat'], -17.777439, places=4)
+        self.assertAlmostEqual(r_tr2.json()['wgs84']['lon'], -63.190317, places=4)
+
+        # 2. Auditoría y reparación topológica PostGIS (permisos + auto-vinculación)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('api_sig_topologia_auditar')).status_code, 403)
+
+        tit = Ambiente.objects.get(codigo='CAMPUS-RTT-TIT')
+        ae = Ambiente.objects.get(codigo='M145-AE-OF')
+        huerfana = Ambiente.objects.create(
+            codigo='M145-HUERF',
+            nombre='Oficina sin vinculo edificio',
+            tipo_ambiente=ae.tipo_ambiente,
+            edificio=None,
+            sede=ae.sede,
+            piso=0,
+            publicado=True,
+            geom=Point(-63.19046, -17.77875, srid=4326),
+            grupo=ae.grupo,
+        )
+
+        self._login('editor_vice')
+        r_aud = self.client.get(reverse('api_sig_topologia_auditar'))
+        self.assertEqual(r_aud.status_code, 200)
+        huerf_ids = [item['codigo'] for item in r_aud.json()['oficinas_sin_edificio']]
+        self.assertIn(huerfana.codigo, huerf_ids)
+
+        # Editor no puede ejecutar reparación global
+        r_rep_ed = self.client.post(
+            reverse('api_sig_topologia_reparar'),
+            data=json.dumps({'accion': 'vincular_oficinas_edificio'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_rep_ed.status_code, 403)
+
+        self._login('admin')
+        r_rep_adm = self.client.post(
+            reverse('api_sig_topologia_reparar'),
+            data=json.dumps({'accion': 'vincular_oficinas_edificio'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_rep_adm.status_code, 200)
+        self.assertGreaterEqual(r_rep_adm.json()['reparadas'], 1)
+        huerfana.refresh_from_db()
+        self.assertEqual(huerfana.edificio.codigo, 'M145')
+
+        # 3. Análisis de red peatonal sobre sys:vias y fallback geodésico
+        sede = Sede.objects.get(codigo='CAMPUS')
+        grupo5 = Grupo.objects.get(pk=5)
+        Via.objects.create(
+            codigo='VIA-RUTA-M145-RTT',
+            tipo_via=TipoVia.objects.get(codigo='SENDERO'),
+            nombre='Sendero M145 - Vicerrectorado',
+            sede=sede,
+            accesible=True,
+            publicado=True,
+            geom=LineString(
+                (ae.geom.x, ae.geom.y),
+                (-63.19038, -17.7781),
+                (tit.geom.x, tit.geom.y),
+                srid=4326,
+            ),
+            grupo=grupo5,
+        )
+        self.client.logout()
+        r_ruta_red = self.client.get(
+            reverse('api_sig_ruta'),
+            {
+                'origen_lat': str(ae.geom.y),
+                'origen_lon': str(ae.geom.x),
+                'destino_lat': str(tit.geom.y),
+                'destino_lon': str(tit.geom.x),
+            },
+        )
+        self.assertEqual(r_ruta_red.status_code, 200)
+        self.assertEqual(r_ruta_red.json()['modo'], 'red_peatonal')
+        self.assertIn('Sendero M145 - Vicerrectorado', r_ruta_red.json()['tramos_usados'])
+        self.assertGreater(r_ruta_red.json()['distancia_m'], 100)
+
+        r_ruta_dir = self.client.get(
+            reverse('api_sig_ruta'),
+            {
+                'origen_lat': '-17.7950',
+                'origen_lon': '-63.2050',
+                'destino_lat': str(tit.geom.y),
+                'destino_lon': str(tit.geom.x),
+            },
+        )
+        self.assertEqual(r_ruta_dir.status_code, 200)
+        self.assertEqual(r_ruta_dir.json()['modo'], 'geodesica_directa')
+
+        # 4. Visor e esquema OpenAPI reflejan los nuevos módulos SIG
+        self._login('admin')
+        r_visor = self.client.get(reverse('visor'))
+        for elem in ('data-tab="geoproceso"', 'id="btn-ir-xy"', 'id="btn-geo-buffer"', 'id="btn-topo-auditar"'):
+            self.assertContains(r_visor, elem)
+        schema = self.client.get(reverse('api_schema')).json()
+        self.assertIn('/api/sig/geoprocesos/buffer/', schema['paths'])
+        self.assertIn('/api/sig/topologia/auditar/', schema['paths'])
+        self.assertIn('/api/sig/ruta/', schema['paths'])

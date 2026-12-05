@@ -31,9 +31,20 @@ from .consultas import (
     seleccionar_por_ubicacion,
     valores_unicos,
 )
+from .geoprocesos import (
+    auditar_topologia,
+    estadisticas_capa,
+    geoproceso_buffer,
+    geoproceso_centroides,
+    geoproceso_interseccion,
+    geoproceso_union_espacial,
+    reparar_topologia,
+    transformar_coordenada,
+)
 from .models import Capa, HistorialCambio, validar_esquema_campos
 from .openapi import generar_esquema_openapi
 from .plantillas import PLANTILLAS_CAPA
+from .redes import calcular_ruta_peatonal
 from .services import (
     codigo_limpio,
     exportar_csv_bytes,
@@ -624,3 +635,149 @@ def api_sig_capa_seleccion(request):
 @require_GET
 def api_sig_infraestructura(request):
     return _json({'resumen': _resumen_infraestructura()})
+
+
+@require_GET
+def api_sig_capa_estadisticas(request, capa_key):
+    try:
+        return _json(estadisticas_capa(capa_key, usuario=request.user))
+    except ValidationError as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+@require_POST
+def api_sig_geo_buffer(request):
+    try:
+        datos = _cuerpo_json(request)
+        res = geoproceso_buffer(
+            datos['capa'],
+            datos.get('radio_m', 50),
+            ids=datos.get('ids') or None,
+            disolver=bool(datos.get('disolver', False)),
+            guardar_como=(datos.get('guardar_como') or '').strip() or None,
+            publicada=bool(datos.get('publicada', False)),
+            usuario=request.user,
+        )
+        return _json(res, status=201 if res.get('capa_guardada') else 200)
+    except PermissionDenied as exc:
+        return _json({'error': str(exc)}, status=403)
+    except (ValidationError, KeyError, ValueError) as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+@require_POST
+def api_sig_geo_union(request):
+    try:
+        datos = _cuerpo_json(request)
+        res = geoproceso_union_espacial(
+            datos['capa_poligonos'],
+            datos['capa_objetivo'],
+            ids_poligonos=datos.get('ids_poligonos') or None,
+            guardar_como=(datos.get('guardar_como') or '').strip() or None,
+            publicada=bool(datos.get('publicada', False)),
+            usuario=request.user,
+        )
+        return _json(res, status=201 if res.get('capa_guardada') else 200)
+    except PermissionDenied as exc:
+        return _json({'error': str(exc)}, status=403)
+    except (ValidationError, KeyError, ValueError) as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+@require_POST
+def api_sig_geo_interseccion(request):
+    try:
+        datos = _cuerpo_json(request)
+        res = geoproceso_interseccion(
+            datos['capa_entrada'],
+            datos['capa_mascara'],
+            modo=datos.get('modo', 'interseccion'),
+            ids_entrada=datos.get('ids_entrada') or None,
+            ids_mascara=datos.get('ids_mascara') or None,
+            guardar_como=(datos.get('guardar_como') or '').strip() or None,
+            publicada=bool(datos.get('publicada', False)),
+            usuario=request.user,
+        )
+        return _json(res, status=201 if res.get('capa_guardada') else 200)
+    except PermissionDenied as exc:
+        return _json({'error': str(exc)}, status=403)
+    except (ValidationError, KeyError, ValueError) as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+@require_POST
+def api_sig_geo_centroides(request):
+    try:
+        datos = _cuerpo_json(request)
+        res = geoproceso_centroides(
+            datos['capa'],
+            ids=datos.get('ids') or None,
+            guardar_como=(datos.get('guardar_como') or '').strip() or None,
+            publicada=bool(datos.get('publicada', False)),
+            usuario=request.user,
+        )
+        return _json(res, status=201 if res.get('capa_guardada') else 200)
+    except PermissionDenied as exc:
+        return _json({'error': str(exc)}, status=403)
+    except (ValidationError, KeyError, ValueError) as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+def api_sig_coord_transformar(request):
+    try:
+        if request.method == 'POST':
+            datos = _cuerpo_json(request)
+            x_val = datos.get('x')
+            y_val = datos.get('y')
+            srid = datos.get('srid', 4326)
+        else:
+            x_val = request.GET.get('x')
+            y_val = request.GET.get('y')
+            srid = request.GET.get('srid', 4326)
+        return _json(transformar_coordenada(x_val, y_val, srid_origen=srid))
+    except (ValidationError, ValueError, TypeError) as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+@require_GET
+def api_sig_topologia_auditar(request):
+    try:
+        capa_key = (request.GET.get('capa') or '').strip() or None
+        return _json(auditar_topologia(capa_key=capa_key, usuario=request.user))
+    except PermissionDenied as exc:
+        return _json({'error': str(exc)}, status=403)
+    except ValidationError as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+@require_POST
+def api_sig_topologia_reparar(request):
+    try:
+        datos = _cuerpo_json(request)
+        return _json(reparar_topologia(datos.get('accion', ''), usuario=request.user))
+    except PermissionDenied as exc:
+        return _json({'error': str(exc)}, status=403)
+    except ValidationError as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)
+
+
+def api_sig_ruta(request):
+    try:
+        if request.method == 'POST':
+            datos = _cuerpo_json(request)
+            o_lat = datos['origen_lat']
+            o_lon = datos['origen_lon']
+            d_lat = datos['destino_lat']
+            d_lon = datos['destino_lon']
+            solo_acc = bool(datos.get('solo_accesibles', False))
+        else:
+            o_lat = request.GET['origen_lat']
+            o_lon = request.GET['origen_lon']
+            d_lat = request.GET['destino_lat']
+            d_lon = request.GET['destino_lon']
+            solo_acc = str(request.GET.get('solo_accesibles', '0')).lower() in ('1', 'true', 'si')
+        return _json(
+            calcular_ruta_peatonal(o_lat, o_lon, d_lat, d_lon, solo_accesibles=solo_acc, usuario=request.user)
+        )
+    except (ValidationError, KeyError, ValueError, TypeError) as exc:
+        return _json({'error': _mensaje_error(exc)}, status=400)

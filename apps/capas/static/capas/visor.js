@@ -69,9 +69,32 @@
         });
     });
 
+    function latLonAUtm20S(lat, lon) {
+        var a = 6378137.0, f = 1 / 298.257223563, k0 = 0.9996;
+        var e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+        var phi = lat * Math.PI / 180, lam = lon * Math.PI / 180, lam0 = -63.0 * Math.PI / 180;
+        var sPhi = Math.sin(phi), cPhi = Math.cos(phi), tPhi = Math.tan(phi);
+        var N = a / Math.sqrt(1 - e2 * sPhi * sPhi);
+        var T = tPhi * tPhi, C = ep2 * cPhi * cPhi, A = cPhi * (lam - lam0);
+        var M = a * (
+            (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256) * phi
+            - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 * e2 * e2 / 1024) * Math.sin(2 * phi)
+            + (15 * e2 * e2 / 256 + 45 * e2 * e2 * e2 / 1024) * Math.sin(4 * phi)
+            - (35 * e2 * e2 * e2 / 3072) * Math.sin(6 * phi)
+        );
+        var este = k0 * N * (A + (1 - T + C) * Math.pow(A, 3) / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120) + 500000.0;
+        var norte = k0 * (M + N * tPhi * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720));
+        if (lat < 0) norte += 10000000.0;
+        return { este: este, norte: norte };
+    }
+
     mapa.on("mousemove", function (e) {
         var c = document.getElementById("visor-coords");
-        if (c) c.textContent = "WGS84 · Lat " + e.latlng.lat.toFixed(6) + ", Lon " + e.latlng.lng.toFixed(6);
+        if (c) {
+            var utm = latLonAUtm20S(e.latlng.lat, e.latlng.lng);
+            c.textContent = "WGS84: " + e.latlng.lat.toFixed(6) + ", " + e.latlng.lng.toFixed(6)
+                + " | UTM 20S: E " + utm.este.toFixed(1) + ", N " + utm.norte.toFixed(1);
+        }
     });
 
     var estado = {
@@ -79,9 +102,15 @@
         datos: {},       // key -> FeatureCollection
         leaflet: {},     // key -> L.GeoJSON
         seleccion: {},   // key -> Set(ids)
+        opacidad: {},    // key -> 0.1..1
+        etiquetasPerm: {}, // key -> bool
+        calor: {},       // key -> bool
+        capasCalor: {},  // key -> L.Layer
         identificar: true,
         modoBuffer: false,
         modoMedir: null,
+        modoRutaAB: false,
+        puntosRutaAB: [],
         tablaSoloSel: false,
         tablaOrdenCol: "",
         tablaOrdenAsc: true,
@@ -111,7 +140,65 @@
 
     var capaBufferOverlay = window.L.layerGroup().addTo(mapa);
     var capaMedicion = window.L.layerGroup().addTo(mapa);
+    var capaGeoOverlay = window.L.layerGroup().addTo(mapa);
+    var capaRutaOverlay = window.L.layerGroup().addTo(mapa);
+    var capaXyOverlay = window.L.layerGroup().addTo(mapa);
     var puntosMedir = [];
+
+    function crearCapaCalorCanvas(fc) {
+        var puntos = [];
+        (fc.features || []).forEach(function (f) {
+            if (!f.geometry) return;
+            var g = f.geometry;
+            if (g.type === "Point" && Array.isArray(g.coordinates)) {
+                puntos.push([g.coordinates[1], g.coordinates[0]]);
+            } else if (f.properties && f.properties.lat && f.properties.lon) {
+                puntos.push([f.properties.lat, f.properties.lon]);
+            }
+        });
+        var HeatLayer = window.L.Layer.extend({
+            onAdd: function (map) {
+                this._map = map;
+                var canvas = document.createElement("canvas");
+                canvas.style.position = "absolute";
+                canvas.style.top = "0";
+                canvas.style.left = "0";
+                canvas.style.pointerEvents = "none";
+                this._canvas = canvas;
+                map.getPanes().overlayPane.appendChild(canvas);
+                map.on("moveend zoomend viewreset", this._redraw, this);
+                this._redraw();
+            },
+            onRemove: function (map) {
+                if (this._canvas && this._canvas.parentNode) this._canvas.parentNode.removeChild(this._canvas);
+                map.off("moveend zoomend viewreset", this._redraw, this);
+            },
+            _redraw: function () {
+                if (!this._map || !this._canvas) return;
+                var sz = this._map.getSize();
+                var topLeft = this._map.containerPointToLayerPoint([0, 0]);
+                window.L.DomUtil.setPosition(this._canvas, topLeft);
+                this._canvas.width = sz.x;
+                this._canvas.height = sz.y;
+                var ctx = this._canvas.getContext("2d");
+                ctx.clearRect(0, 0, sz.x, sz.y);
+                var radio = 34;
+                puntos.forEach(function (ll) {
+                    var pt = this._map.latLngToContainerPoint(ll);
+                    if (pt.x < -radio || pt.y < -radio || pt.x > sz.x + radio || pt.y > sz.y + radio) return;
+                    var grad = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, radio);
+                    grad.addColorStop(0, "rgba(185, 28, 45, 0.72)");
+                    grad.addColorStop(0.5, "rgba(217, 119, 6, 0.40)");
+                    grad.addColorStop(1, "rgba(20, 53, 96, 0)");
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, radio, 0, Math.PI * 2);
+                    ctx.fill();
+                }, this);
+            }
+        });
+        return new HeatLayer();
+    }
 
     function colorParaFeature(meta, feat) {
         var props = feat.properties || {};
@@ -260,6 +347,10 @@
             mapa.removeLayer(estado.leaflet[key]);
             delete estado.leaflet[key];
         }
+        if (estado.capasCalor[key]) {
+            mapa.removeLayer(estado.capasCalor[key]);
+            delete estado.capasCalor[key];
+        }
         if (!meta.visible) return;
         var fc = estado.datos[key];
         if (!fc || !fc.features) return;
@@ -267,6 +358,12 @@
         var selSet = estado.seleccion[key] || new Set();
         var sim = meta.simbologia || {};
         var campoEtiq = sim.campo_etiqueta || "";
+        var opacidad = estado.opacidad[key] !== undefined ? Number(estado.opacidad[key]) : 1;
+        var etiqPerm = Boolean(estado.etiquetasPerm[key]);
+
+        if (estado.calor[key] && meta.tipo_geometria === "Point") {
+            estado.capasCalor[key] = crearCapaCalorCanvas(fc).addTo(mapa);
+        }
 
         var layer = window.L.geoJSON(fc, {
             pointToLayer: function (feat, latlng) {
@@ -276,8 +373,9 @@
                     radius: seleccionado ? 10 : 7,
                     color: seleccionado ? "#D7B76B" : "#ffffff",
                     weight: seleccionado ? 3 : 2,
+                    opacity: opacidad,
                     fillColor: c,
-                    fillOpacity: 0.95,
+                    fillOpacity: Math.max(0.08, 0.95 * opacidad),
                 });
             },
             style: function (feat) {
@@ -286,18 +384,26 @@
                 return {
                     color: seleccionado ? "#D7B76B" : c,
                     weight: seleccionado ? 4 : (meta.tipo_geometria === "LineString" ? 3 : 2),
+                    opacity: opacidad,
                     fillColor: c,
-                    fillOpacity: seleccionado ? 0.55 : 0.25,
+                    fillOpacity: Math.max(0.05, (seleccionado ? 0.55 : 0.25) * opacidad),
                 };
             },
             onEachFeature: function (feat, lyr) {
                 lyr.feature = feat;
                 lyr._capaKey = key;
-                if (campoEtiq && feat.properties && feat.properties[campoEtiq]) {
-                    lyr.bindTooltip(String(feat.properties[campoEtiq]), { direction: "top" });
+                var txtEtiq = (campoEtiq && feat.properties && feat.properties[campoEtiq])
+                    ? String(feat.properties[campoEtiq])
+                    : (feat.properties && (feat.properties.nombre || feat.properties.codigo || ""));
+                if (txtEtiq) {
+                    lyr.bindTooltip(String(txtEtiq), {
+                        direction: etiqPerm ? "center" : "top",
+                        permanent: etiqPerm,
+                        className: etiqPerm ? "etiqueta-capa-perm" : "",
+                    });
                 }
                 lyr.on("click", function (ev) {
-                    if (estado.modoBuffer || estado.modoMedir || estado.editando) return;
+                    if (estado.modoBuffer || estado.modoMedir || estado.modoRutaAB || estado.editando) return;
                     window.L.DomEvent.stopPropagation(ev);
                     if (estado.identificar) abrirFicha(meta, feat);
                 });
@@ -382,7 +488,11 @@
     }
 
     function llenarSelectores() {
-        ["attr-capa", "loc-objetivo", "loc-origen", "tabla-capa", "edit-capa"].forEach(function (sid) {
+        var todosSelects = [
+            "attr-capa", "loc-objetivo", "loc-origen", "tabla-capa", "edit-capa",
+            "geo-buf-capa", "geo-join-obj", "geo-int-in", "geo-ctr-capa",
+        ];
+        todosSelects.forEach(function (sid) {
             var sel = document.getElementById(sid);
             if (!sel) return;
             var previo = sel.value;
@@ -394,6 +504,19 @@
                 sel.appendChild(opt);
             });
             if (previo && estado.capas.some(function (c) { return c.key === previo; })) sel.value = previo;
+        });
+        ["geo-join-pol", "geo-int-mask"].forEach(function (sid) {
+            var sel = document.getElementById(sid);
+            if (!sel) return;
+            var previo = sel.value;
+            sel.replaceChildren();
+            capasVisiblesEnPanel().filter(function (c) { return c.tipo_geometria === "Polygon"; }).forEach(function (c) {
+                var opt = document.createElement("option");
+                opt.value = c.key;
+                opt.textContent = c.nombre + " (" + (c.total || 0) + ")";
+                sel.appendChild(opt);
+            });
+            if (previo && estado.capas.some(function (c) { return c.key === previo && c.tipo_geometria === "Polygon"; })) sel.value = previo;
         });
         actualizarCamposAtributos();
     }
@@ -500,6 +623,56 @@
                 document.getElementById("visor-tabla-panel").hidden = false;
                 renderTabla();
             }));
+            var btnEtiq = boton("Etiq", function () {
+                estado.etiquetasPerm[meta.key] = !estado.etiquetasPerm[meta.key];
+                btnEtiq.classList.toggle("is-active", Boolean(estado.etiquetasPerm[meta.key]));
+                renderCapaEnMapa(meta.key);
+            });
+            btnEtiq.classList.toggle("is-active", Boolean(estado.etiquetasPerm[meta.key]));
+            acc.appendChild(btnEtiq);
+
+            acc.appendChild(boton("Stats", function () { abrirEstadisticasCapa(meta); }));
+
+            if (meta.tipo_geometria === "Point") {
+                var btnCalor = boton("Calor", function () {
+                    estado.calor[meta.key] = !estado.calor[meta.key];
+                    btnCalor.classList.toggle("is-active", Boolean(estado.calor[meta.key]));
+                    renderCapaEnMapa(meta.key);
+                });
+                btnCalor.classList.toggle("is-active", Boolean(estado.calor[meta.key]));
+                acc.appendChild(btnCalor);
+            }
+
+            var wrapOp = document.createElement("label");
+            wrapOp.className = "capa-opacidad-wrap";
+            wrapOp.title = "Opacidad de la capa";
+            var opActual = estado.opacidad[meta.key] !== undefined ? Number(estado.opacidad[meta.key]) : 1;
+            var opValTxt = document.createElement("span");
+            opValTxt.textContent = Math.round(opActual * 100) + "%";
+            var sliderOp = document.createElement("input");
+            sliderOp.type = "range";
+            sliderOp.className = "capa-opacidad-slider";
+            sliderOp.min = "15";
+            sliderOp.max = "100";
+            sliderOp.step = "5";
+            sliderOp.value = String(Math.round(opActual * 100));
+            sliderOp.addEventListener("input", function () {
+                var v = Number(sliderOp.value) / 100;
+                estado.opacidad[meta.key] = v;
+                opValTxt.textContent = sliderOp.value + "%";
+                var lyr = estado.leaflet[meta.key];
+                if (lyr && lyr.setStyle) {
+                    var isPt = meta.tipo_geometria === "Point";
+                    lyr.setStyle(function () {
+                        return {
+                            opacity: v,
+                            fillOpacity: isPt ? Math.max(0.08, 0.95 * v) : Math.max(0.05, 0.25 * v),
+                        };
+                    });
+                }
+            });
+            wrapOp.append(sliderOp, opValTxt);
+            acc.appendChild(wrapOp);
             if (esAdmin && !meta.es_sistema) {
                 acc.appendChild(boton(meta.publicada ? "Ocultar de /" : "Publicar en /", function () {
                     var nuevoEstado = !meta.publicada;
@@ -667,11 +840,16 @@
     });
     document.getElementById("btn-limpiar-sel").addEventListener("click", function () {
         estado.seleccion = {};
+        estado.modoRutaAB = false;
+        estado.puntosRutaAB = [];
         capaBufferOverlay.clearLayers();
         capaMedicion.clearLayers();
+        capaGeoOverlay.clearLayers();
+        capaRutaOverlay.clearLayers();
+        capaXyOverlay.clearLayers();
         estado.capas.forEach(function (c) { renderCapaEnMapa(c.key); });
         renderTabla();
-        avisar("Selección limpia.");
+        avisar("Selección y capas temporales limpias.");
     });
 
     document.getElementById("tabla-capa").addEventListener("change", renderTabla);
@@ -716,8 +894,12 @@
             });
     });
 
-    // Select by Attributes (RF-18 / RF-19)
-    document.getElementById("attr-capa").addEventListener("change", actualizarCamposAtributos);
+    // Select by Attributes (RF-18 / RF-19) + Query Builder multi-regla
+    document.getElementById("attr-capa").addEventListener("change", function () {
+        actualizarCamposAtributos();
+        var ex = document.getElementById("attr-extra-reglas");
+        if (ex) ex.replaceChildren();
+    });
     document.getElementById("btn-valores-unicos").addEventListener("click", function () {
         var capa = document.getElementById("attr-capa").value;
         var campo = document.getElementById("attr-campo").value;
@@ -738,17 +920,66 @@
     document.getElementById("attr-unicos-lista").addEventListener("change", function () {
         document.getElementById("attr-valor").value = this.value;
     });
+    var btnAddRegla = document.getElementById("btn-attr-add-regla");
+    if (btnAddRegla) {
+        btnAddRegla.addEventListener("click", function () {
+            var cont = document.getElementById("attr-extra-reglas");
+            var meta = estado.capas.find(function (c) { return c.key === document.getElementById("attr-capa").value; });
+            if (!cont || !meta) return;
+            var row = document.createElement("div");
+            row.className = "attr-regla-extra";
+
+            var selC = document.createElement("select");
+            selC.className = "campo attr-ext-campo";
+            (meta.campos || []).forEach(function (f) {
+                var o = document.createElement("option");
+                o.value = f.nombre;
+                o.textContent = f.etiqueta || f.nombre;
+                selC.appendChild(o);
+            });
+
+            var selOp = document.createElement("select");
+            selOp.className = "campo attr-ext-op";
+            ["=", "<>", ">", "<", "LIKE"].forEach(function (op) {
+                var o = document.createElement("option");
+                o.value = op;
+                o.textContent = op;
+                selOp.appendChild(o);
+            });
+
+            var inpV = document.createElement("input");
+            inpV.type = "text";
+            inpV.className = "campo attr-ext-val";
+            inpV.placeholder = "Valor…";
+
+            var btnDel = document.createElement("button");
+            btnDel.type = "button";
+            btnDel.className = "btn-mini";
+            btnDel.textContent = "×";
+            btnDel.addEventListener("click", function () { row.remove(); });
+
+            row.append(selC, selOp, inpV, btnDel);
+            cont.appendChild(row);
+        });
+    }
     document.getElementById("btn-ejecutar-attr").addEventListener("click", function () {
         var capa = document.getElementById("attr-capa").value;
-        var regla = {
+        var reglas = [{
             campo: document.getElementById("attr-campo").value,
             operador: document.getElementById("attr-op").value,
             valor: document.getElementById("attr-valor").value,
-        };
+        }];
+        document.querySelectorAll("#attr-extra-reglas .attr-regla-extra").forEach(function (row) {
+            reglas.push({
+                campo: row.querySelector(".attr-ext-campo").value,
+                operador: row.querySelector(".attr-ext-op").value,
+                valor: row.querySelector(".attr-ext-val").value,
+            });
+        });
         var actual = Array.from(estado.seleccion[capa] || []);
         postJson("/api/sig/consultar/atributos/", {
             capa: capa,
-            reglas: [regla],
+            reglas: reglas,
             logica: document.getElementById("attr-logica").value,
             modo: document.getElementById("attr-modo").value,
             seleccion_actual: actual,
@@ -758,7 +989,7 @@
             document.getElementById("tabla-capa").value = capa;
             document.getElementById("visor-tabla-panel").hidden = false;
             renderTabla();
-            avisar("Selección por atributos: " + d.ids.length + " entidad(es).");
+            avisar("Selección por atributos (" + reglas.length + " regla/s): " + d.ids.length + " entidad(es).");
         }).catch(function (e) { avisar(e.message, true); });
     });
 
@@ -867,6 +1098,47 @@
                 var area = areaEsfericaM2(puntosMedir);
                 res.textContent = "Área estimada: " + area.toFixed(1) + " m² (" + (area / 10000).toFixed(3) + " ha)";
             }
+            return;
+        }
+        if (estado.modoRutaAB) {
+            estado.puntosRutaAB.push(ev.latlng);
+            if (estado.puntosRutaAB.length === 1) {
+                capaRutaOverlay.clearLayers();
+                window.L.circleMarker(ev.latlng, { radius: 7, color: "#fff", weight: 2, fillColor: "#1c7c54", fillOpacity: 1 }).bindTooltip("Origen (A)", { permanent: true, direction: "top" }).addTo(capaRutaOverlay);
+                avisar("Origen (A) fijado. Ahora haz clic en el Destino (B).");
+                return;
+            }
+            var ptA = estado.puntosRutaAB[0];
+            var ptB = estado.puntosRutaAB[1];
+            estado.modoRutaAB = false;
+            estado.puntosRutaAB = [];
+            window.L.circleMarker(ptB, { radius: 7, color: "#fff", weight: 2, fillColor: "#8f1629", fillOpacity: 1 }).bindTooltip("Destino (B)", { permanent: true, direction: "top" }).addTo(capaRutaOverlay);
+            var soloAcc = Boolean(document.getElementById("ruta-accesible") && document.getElementById("ruta-accesible").checked);
+            postJson("/api/sig/ruta/", {
+                origen_lat: ptA.lat,
+                origen_lon: ptA.lng,
+                destino_lat: ptB.lat,
+                destino_lon: ptB.lng,
+                solo_accesibles: soloAcc,
+            }).then(function (d) {
+                window.L.geoJSON(d.geojson, {
+                    style: { color: "#8f1629", weight: 4, dashArray: d.modo === "red_peatonal" ? "" : "7 5" }
+                }).addTo(capaRutaOverlay);
+                var boxRuta = document.getElementById("ruta-ab-res");
+                if (boxRuta) {
+                    boxRuta.replaceChildren();
+                    var r1 = document.createElement("div");
+                    r1.className = "resultado-item";
+                    r1.textContent = "Distancia: " + d.distancia_m + " m · ~" + d.tiempo_min + " min a pie";
+                    var r2 = document.createElement("div");
+                    r2.className = "resultado-item";
+                    r2.textContent = d.modo === "red_peatonal"
+                        ? ("Vías: " + (d.tramos_usados.length ? d.tramos_usados.join(" → ") : "Senderos internos"))
+                        : "Modo: trayecto geodésico directo (sin senderos en rango)";
+                    boxRuta.append(r1, r2);
+                }
+                avisar("Ruta calculada: " + d.distancia_m + " m (" + d.tiempo_min + " min).");
+            }).catch(function (e) { avisar(e.message, true); });
         }
     });
 
@@ -1209,6 +1481,326 @@
     }
 
     document.getElementById("dlg-ficha-cerrar").addEventListener("click", function () { document.getElementById("dlg-ficha").close(); });
+
+    // ==================== ESTADÍSTICAS ESPACIALES POR CAPA ====================
+    function abrirEstadisticasCapa(meta) {
+        var dlg = document.getElementById("dlg-estadisticas");
+        var tit = document.getElementById("dlg-stats-titulo");
+        var body = document.getElementById("dlg-stats-body");
+        if (!dlg || !body) return;
+        tit.textContent = "Estadísticas · " + meta.nombre;
+        body.replaceChildren();
+        var carg = document.createElement("p");
+        carg.className = "visor-ayuda";
+        carg.textContent = "Calculando métricas PostGIS…";
+        body.appendChild(carg);
+        dlg.showModal();
+
+        fetch("/api/sig/capas/" + encodeURIComponent(meta.key) + "/estadisticas/")
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                body.replaceChildren();
+                if (d.error) { carg.textContent = d.error; body.appendChild(carg); return; }
+
+                var kpis = document.createElement("div");
+                kpis.className = "stats-kpis";
+                function addKpi(val, lbl) {
+                    var card = document.createElement("div");
+                    card.className = "stats-kpi";
+                    var s = document.createElement("strong");
+                    s.textContent = String(val);
+                    var sp = document.createElement("span");
+                    sp.textContent = lbl;
+                    card.append(s, sp);
+                    kpis.appendChild(card);
+                }
+                addKpi(d.total, "Entidades totales");
+                addKpi(d.tipo_geometria, "Geometría");
+                var m = d.metricas || {};
+                if (m.area_total_m2 !== undefined) {
+                    addKpi(m.area_total_m2.toLocaleString("es-BO") + " m²", "Área total (" + m.area_total_ha + " ha)");
+                    addKpi(m.area_promedio_m2.toLocaleString("es-BO") + " m²", "Área promedio");
+                }
+                if (m.longitud_total_m !== undefined) {
+                    addKpi(m.longitud_total_m.toLocaleString("es-BO") + " m", "Longitud total");
+                    addKpi(m.longitud_promedio_m.toLocaleString("es-BO") + " m", "Longitud media");
+                }
+                if (m.total_pisos !== undefined) {
+                    addKpi(m.total_pisos + " (máx " + m.max_pisos + ")", "Pisos acumulados");
+                }
+                body.appendChild(kpis);
+
+                if (d.bbox_wgs84) {
+                    var bboxP = document.createElement("p");
+                    bboxP.className = "visor-ayuda";
+                    bboxP.textContent = "BBOX WGS84: [" + d.bbox_wgs84.join(", ") + "]";
+                    body.appendChild(bboxP);
+                }
+
+                if (d.distribucion && d.distribucion.length) {
+                    var sub = document.createElement("strong");
+                    sub.textContent = "Distribución por «" + (d.campo_distribucion || "categoría") + "»";
+                    body.appendChild(sub);
+
+                    var maxC = Math.max.apply(null, d.distribucion.map(function (x) { return x.cantidad; })) || 1;
+                    var list = document.createElement("div");
+                    list.className = "stats-barras";
+                    d.distribucion.forEach(function (row) {
+                        var f = document.createElement("div");
+                        f.className = "stats-barra-fila";
+                        var l = document.createElement("span");
+                        l.textContent = row.valor;
+                        var pista = document.createElement("div");
+                        pista.className = "stats-barra-pista";
+                        var rel = document.createElement("div");
+                        rel.className = "stats-barra-relleno";
+                        rel.style.width = Math.round((row.cantidad / maxC) * 100) + "%";
+                        pista.appendChild(rel);
+                        var cnt = document.createElement("strong");
+                        cnt.textContent = String(row.cantidad);
+                        f.append(l, pista, cnt);
+                        list.appendChild(f);
+                    });
+                    body.appendChild(list);
+                }
+            }).catch(function (e) { avisar(e.message, true); });
+    }
+    var btnStatsCerrar = document.getElementById("dlg-stats-cerrar");
+    if (btnStatsCerrar) btnStatsCerrar.addEventListener("click", function () { document.getElementById("dlg-estadisticas").close(); });
+
+    // ==================== IR A COORDENADAS (WGS84 / UTM 20S) ====================
+    var btnIrXy = document.getElementById("btn-ir-xy");
+    var dlgXy = document.getElementById("dlg-ir-xy");
+    if (btnIrXy && dlgXy) {
+        var selSrid = document.getElementById("xy-srid");
+        var lblA = document.getElementById("xy-lbl-a");
+        var lblB = document.getElementById("xy-lbl-b");
+        var valA = document.getElementById("xy-val-a");
+        var valB = document.getElementById("xy-val-b");
+        selSrid.addEventListener("change", function () {
+            var esUtm = selSrid.value === "32720";
+            lblA.firstChild.textContent = esUtm ? "Este (X en metros)" : "Latitud (Y)";
+            lblB.firstChild.textContent = esUtm ? "Norte (Y en metros)" : "Longitud (X)";
+            valA.placeholder = esUtm ? "479828" : "-17.777439";
+            valB.placeholder = esUtm ? "8034427" : "-63.190317";
+        });
+        btnIrXy.addEventListener("click", function () { dlgXy.showModal(); });
+        document.getElementById("dlg-xy-cerrar").addEventListener("click", function () { dlgXy.close(); });
+        document.getElementById("form-ir-xy").addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            var srid = selSrid.value;
+            var xParam = srid === "4326" ? valB.value : valA.value;
+            var yParam = srid === "4326" ? valA.value : valB.value;
+            postJson("/api/sig/coordenadas/transformar/", {
+                x: Number(xParam),
+                y: Number(yParam),
+                srid: Number(srid),
+            }).then(function (d) {
+                var lat = d.wgs84.lat, lon = d.wgs84.lon;
+                capaXyOverlay.clearLayers();
+                var m = window.L.circleMarker([lat, lon], {
+                    radius: 8, color: "#D7B76B", weight: 3, fillColor: "#143560", fillOpacity: 0.95,
+                }).addTo(capaXyOverlay);
+                m.bindPopup("WGS84: " + lat + ", " + lon + " | UTM 20S: E " + d.utm20s.este_m + ", N " + d.utm20s.norte_m).openPopup();
+                mapa.flyTo([lat, lon], 18);
+                var box = document.getElementById("xy-resultado");
+                box.hidden = false;
+                box.textContent = "WGS84: " + lat + ", " + lon + " | UTM 20S (EPSG:32720): E " + d.utm20s.este_m + " m, N " + d.utm20s.norte_m + " m";
+                avisar("Coordenada ubicada en mapa.");
+            }).catch(function (e) { avisar(e.message, true); });
+        });
+    }
+
+    // ==================== GEOPROCESAMIENTO POSTGIS (ArcToolbox) ====================
+    function mostrarResultadoGeoproceso(fc, colorBorder, alGuardar) {
+        capaGeoOverlay.clearLayers();
+        var lyr = window.L.geoJSON(fc, {
+            pointToLayer: function (f, ll) {
+                return window.L.circleMarker(ll, { radius: 7, color: "#ffffff", weight: 2, fillColor: colorBorder, fillOpacity: 0.92 });
+            },
+            style: function () {
+                return { color: colorBorder, weight: 2.5, fillColor: colorBorder, fillOpacity: 0.24 };
+            },
+            onEachFeature: function (f, l) {
+                var p = f.properties || {};
+                var msg = (p.nombre || p.codigo || "Resultado");
+                if (p.conteo !== undefined) msg += " · Conteo: " + p.conteo;
+                if (p.area_m2 !== undefined && p.area_m2 !== null) msg += " · Área: " + p.area_m2 + " m²";
+                l.bindPopup(msg);
+            },
+        }).addTo(capaGeoOverlay);
+        if (lyr.getBounds && lyr.getBounds().isValid()) mapa.fitBounds(lyr.getBounds(), { padding: [26, 26], maxZoom: 18 });
+        if (alGuardar && fc.capa_guardada) {
+            estado.capas.push(fc.capa_guardada);
+            renderListaCapas();
+            llenarSelectores();
+            renderLeyenda();
+            cargarCapa(fc.capa_guardada.key);
+        }
+    }
+
+    var btnGeoBuf = document.getElementById("btn-geo-buffer");
+    if (btnGeoBuf) {
+        btnGeoBuf.addEventListener("click", function () {
+            var capa = document.getElementById("geo-buf-capa").value;
+            var soloSel = document.getElementById("geo-buf-sel").checked;
+            var radio = Number(document.getElementById("geo-buf-radio").value || 50);
+            var disolver = document.getElementById("geo-buf-disolver").checked;
+            var guardarEl = document.getElementById("geo-buf-guardar");
+            var guardar = guardarEl ? guardarEl.value.trim() : "";
+            var ids = soloSel ? Array.from(estado.seleccion[capa] || []) : null;
+            postJson("/api/sig/geoprocesos/buffer/", {
+                capa: capa, radio_m: radio, ids: ids, disolver: disolver, guardar_como: guardar,
+            }).then(function (d) {
+                mostrarResultadoGeoproceso(d, "#1F6FEB", true);
+                avisar("Buffer vectorial (" + radio + " m): " + d.total + " polígono(s)." + (d.capa_guardada ? " Guardada como «" + d.capa_guardada.nombre + "»." : ""));
+            }).catch(function (e) { avisar(e.message, true); });
+        });
+    }
+
+    var btnGeoUnion = document.getElementById("btn-geo-union");
+    if (btnGeoUnion) {
+        btnGeoUnion.addEventListener("click", function () {
+            var pol = document.getElementById("geo-join-pol").value;
+            var obj = document.getElementById("geo-join-obj").value;
+            var guardarEl = document.getElementById("geo-join-guardar");
+            var guardar = guardarEl ? guardarEl.value.trim() : "";
+            postJson("/api/sig/geoprocesos/union-espacial/", {
+                capa_poligonos: pol, capa_objetivo: obj, guardar_como: guardar,
+            }).then(function (d) {
+                mostrarResultadoGeoproceso(d, "#8f1629", true);
+                var cont = document.getElementById("geo-join-res");
+                if (cont) {
+                    cont.replaceChildren();
+                    (d.tabla || []).forEach(function (r) {
+                        var row = document.createElement("div");
+                        row.className = "resultado-item";
+                        row.textContent = r.nombre + " · " + r.conteo + " ent. (" + r.area_m2 + " m²)";
+                        cont.appendChild(row);
+                    });
+                }
+                avisar("Unión espacial: " + d.total_coincidencias + " coincidencia(s) en " + d.total_zonas + " zona(s).");
+            }).catch(function (e) { avisar(e.message, true); });
+        });
+    }
+
+    var btnGeoInt = document.getElementById("btn-geo-interseccion");
+    if (btnGeoInt) {
+        btnGeoInt.addEventListener("click", function () {
+            var entrada = document.getElementById("geo-int-in").value;
+            var mask = document.getElementById("geo-int-mask").value;
+            var modo = document.getElementById("geo-int-modo").value;
+            var guardarEl = document.getElementById("geo-int-guardar");
+            var guardar = guardarEl ? guardarEl.value.trim() : "";
+            postJson("/api/sig/geoprocesos/interseccion/", {
+                capa_entrada: entrada, capa_mascara: mask, modo: modo, guardar_como: guardar,
+            }).then(function (d) {
+                mostrarResultadoGeoproceso(d, "#8250DF", true);
+                avisar("Superposición (" + modo + "): " + d.total + " entidad(es).");
+            }).catch(function (e) { avisar(e.message, true); });
+        });
+    }
+
+    var btnGeoCtr = document.getElementById("btn-geo-centroides");
+    if (btnGeoCtr) {
+        btnGeoCtr.addEventListener("click", function () {
+            var capa = document.getElementById("geo-ctr-capa").value;
+            var guardarEl = document.getElementById("geo-ctr-guardar");
+            var guardar = guardarEl ? guardarEl.value.trim() : "";
+            postJson("/api/sig/geoprocesos/centroides/", {
+                capa: capa, guardar_como: guardar,
+            }).then(function (d) {
+                mostrarResultadoGeoproceso(d, "#2DA44E", true);
+                avisar("Centroides generados: " + d.total + " punto(s).");
+            }).catch(function (e) { avisar(e.message, true); });
+        });
+    }
+
+    var btnRutaAB = document.getElementById("btn-ruta-ab");
+    if (btnRutaAB) {
+        btnRutaAB.addEventListener("click", function () {
+            estado.modoRutaAB = true;
+            estado.modoBuffer = false;
+            estado.modoMedir = null;
+            estado.puntosRutaAB = [];
+            avisar("Haz clic en el punto de Origen (A) en el mapa.");
+        });
+    }
+
+    var btnLimpiarGeo = document.getElementById("btn-limpiar-geo");
+    if (btnLimpiarGeo) {
+        btnLimpiarGeo.addEventListener("click", function () {
+            capaGeoOverlay.clearLayers();
+            capaRutaOverlay.clearLayers();
+            capaXyOverlay.clearLayers();
+            estado.modoRutaAB = false;
+            estado.puntosRutaAB = [];
+            var jr = document.getElementById("geo-join-res");
+            if (jr) jr.replaceChildren();
+            var rr = document.getElementById("ruta-ab-res");
+            if (rr) rr.replaceChildren();
+            avisar("Capas temporales de geoproceso limpias.");
+        });
+    }
+
+    // ==================== AUDITORÍA TOPOLÓGICA POSTGIS ====================
+    var btnTopoAuditar = document.getElementById("btn-topo-auditar");
+    if (btnTopoAuditar) {
+        function cargarAuditoriaTopo() {
+            var cont = document.getElementById("topo-resultados");
+            fetch("/api/sig/topologia/auditar/")
+                .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Error"); return d; }); })
+                .then(function (d) {
+                    cont.replaceChildren();
+                    var badge = document.createElement("p");
+                    badge.className = d.total_hallazgos === 0 ? "topo-badge-ok" : "topo-badge-warn";
+                    badge.textContent = d.total_hallazgos === 0
+                        ? "✓ Topología limpia (0 hallazgos en PostGIS)."
+                        : "⚠ " + d.total_hallazgos + " hallazgo(s) topológico(s) detectado(s):";
+                    cont.appendChild(badge);
+
+                    function addHallazgo(titulo, items) {
+                        items.forEach(function (it) {
+                            var row = document.createElement("div");
+                            row.className = "resultado-item";
+                            row.textContent = titulo + ": " + (it.codigo || it.entidad_a || it.capa) + (it.edificio ? " → " + it.edificio : "") + (it.distancia_m !== undefined ? " (" + it.distancia_m + " m)" : "");
+                            if (it.lat && it.lon) {
+                                row.addEventListener("click", function () { mapa.flyTo([it.lat, it.lon], 19); });
+                            }
+                            cont.appendChild(row);
+                        });
+                    }
+                    addHallazgo("Geometría inválida", d.geometrias_invalidas || []);
+                    addHallazgo("Solapamiento", d.solapamientos || []);
+                    addHallazgo("Oficina desfasada", d.oficinas_desfasadas || []);
+                    addHallazgo("Oficina sin edificio", d.oficinas_sin_edificio || []);
+                    addHallazgo("Duplicado cercano", d.duplicados || []);
+                }).catch(function (e) { avisar(e.message, true); });
+        }
+        btnTopoAuditar.addEventListener("click", cargarAuditoriaTopo);
+
+        var btnRepGeom = document.getElementById("btn-topo-reparar-geom");
+        if (btnRepGeom) {
+            btnRepGeom.addEventListener("click", function () {
+                postJson("/api/sig/topologia/reparar/", { accion: "reparar_geometrias" })
+                    .then(function (d) {
+                        avisar("Geometrías reparadas con ST_MakeValid: " + d.reparadas + ".");
+                        cargarAuditoriaTopo();
+                    }).catch(function (e) { avisar(e.message, true); });
+            });
+        }
+        var btnVincOf = document.getElementById("btn-topo-vincular-of");
+        if (btnVincOf) {
+            btnVincOf.addEventListener("click", function () {
+                postJson("/api/sig/topologia/reparar/", { accion: "vincular_oficinas_edificio" })
+                    .then(function (d) {
+                        avisar("Oficinas auto-vinculadas a su edificio contenedor: " + d.reparadas + ".");
+                        cargarCapa("sys:ambientes");
+                        cargarAuditoriaTopo();
+                    }).catch(function (e) { avisar(e.message, true); });
+            });
+        }
+    }
 
     renderListaCapas();
     llenarSelectores();

@@ -666,7 +666,7 @@ def buffer_y_cercana(lat, lon, radio_m, capas_keys=None, usuario=None):
     mas_cercana = None
 
     for key in capas_buscar:
-        meta = obtener_capa_meta(key)
+        meta = obtener_capa_meta(key, usuario=usuario)
         tabla, geom_col, id_col, where_sql, params = _fuente_sql_postgis(key, alias='t', usuario=usuario)
         sql_dentro = f"""
             SELECT t.{id_col},
