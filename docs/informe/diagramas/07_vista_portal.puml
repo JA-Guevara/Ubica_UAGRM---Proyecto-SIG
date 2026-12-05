@@ -1,0 +1,18 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe pkg Portal público
+left to right direction
+actor "Visitante\n(from Actores)" as V
+package "Portal público" {
+ usecase "CU01 Buscar oficina por\nnombre, sigla o trámite" as A
+ usecase "CU02 Consultar ficha de la\noficina y su código QR" as B
+ usecase "CU03 Encontrar oficinas\ncercanas o en un radio" as C
+}
+actor "Mapas base externos\n(from Actores)" as X
+V -- A
+V -- B
+V -- C
+A -- X
+C -- X
+@enduml

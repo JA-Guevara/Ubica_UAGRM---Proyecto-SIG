@@ -1,0 +1,130 @@
+@startuml
+!include ea.iuml
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 45
+mainframe class Diagrama de clases de diseño · modelo de datos común
+class Grupo {
+  + id: SmallInteger
+  + codigo: String
+  + tema: String
+  + contacto: String
+}
+class Sede {
+  + codigo: String
+  + nombre: String
+  + tipo: TipoSede
+  + municipio: String
+  + geom: MultiPolygon
+  + area_m2: Decimal
+  + save()
+}
+class Edificio {
+  + codigo: String
+  + nombre: String
+  + alias: String[]
+  + uso: UsoEdificio
+  + pisos: Integer
+  + ascensor: Boolean
+  + geom: MultiPolygon
+  + centro: Point
+  + area_m2: Decimal
+  + verificado_en: Date
+  + save()
+}
+class Unidad {
+  + codigo: String
+  + nombre: String
+  + sigla: String
+  + tipo: TipoUnidad
+  + responsable: String
+  + servicios: String[]
+}
+class TipoAmbiente {
+  + codigo: String
+  + nombre: String
+  + categoria: String
+  + color: String
+}
+class Ambiente {
+  + codigo: String
+  + nombre: String
+  + alias: String[]
+  + piso: Integer
+  + referencia: String
+  + horario: String
+  + telefono: String
+  + servicios: String[]
+  + verificado_en: Date
+  + publicado: Boolean
+  + geom: Point
+  + clean()
+  + puede_editar(usuario): Boolean
+  + piso_texto(): String
+  + save()
+}
+class PuntoInteres {
+  + codigo: String
+  + nombre: String
+  + piso: Integer
+  + accesible: Boolean
+  + extintor_vence: Date
+  + geom: Point
+  + clean()
+}
+class Area {
+  + codigo: String
+  + material: String
+  + capacidad: Integer
+  + acceso: String
+  + geom: MultiPolygon
+  + area_m2: Decimal
+  + save()
+}
+class Via {
+  + codigo: String
+  + superficie: String
+  + techado: Boolean
+  + accesible: Boolean
+  + geom: LineString
+  + longitud_m: Decimal
+  + save()
+}
+class Foto {
+  + ruta: String
+  + tipo: String
+  + principal: Boolean
+  + clean()
+}
+class "TipoPunto / TipoArea / TipoVia" as TPV {
+  + codigo: String
+  + categoria: String
+  + color: String
+}
+class PerfilUsuario {
+  + usuario: User
+}
+enum "«enumeration»\nUsoEdificio" as U {
+  academico
+  administrativo
+  servicios
+  deportivo
+  mixto
+}
+Grupo "1" -- "0..*" Edificio : levanta >
+Grupo "1" -- "0..*" Ambiente
+Grupo "1" -- "0..*" PerfilUsuario : asigna >
+Sede "0..1" -- "0..*" Edificio : contiene >
+Edificio "0..1" -- "0..*" Ambiente : alberga >
+Unidad "0..1" -- "0..*" Ambiente : ocupa >
+Unidad "0..1" -- "0..*" Unidad : agrupa >
+TipoAmbiente "1" -- "0..*" Ambiente : clasifica >
+Edificio "0..1" -- "0..*" PuntoInteres : cuenta con >
+TPV "1" -- "0..*" PuntoInteres
+TPV "1" -- "0..*" Area
+TPV "1" -- "0..*" Via
+Sede "0..1" -- "0..*" Area
+Sede "0..1" -- "0..*" Via
+Ambiente "0..1" -- "0..*" Foto : se muestra en >
+Edificio .. U
+@enduml

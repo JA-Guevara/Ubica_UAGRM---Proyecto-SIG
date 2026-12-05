@@ -1,0 +1,27 @@
+@startuml
+!include ea.iuml
+mainframe sd CU01: Buscar oficina por nombre, sigla o trámite
+autonumber
+actor Visitante
+participant "UI_Portal\n(map.js)" as UI
+participant "CtrlApi\n(api.buscar)" as C
+participant "SelectoresPortal\n(selectors.buscar)" as S
+database "PostgreSQL\n+ PostGIS" as DB
+Visitante -> UI : escribe «títulos»
+UI -> UI : esperar 250 ms (debounce)\n[mínimo 2 letras]
+UI -> C : GET /api/buscar/?q=titulos
+activate C
+C -> S : buscar(q)
+activate S
+S -> DB : SELECT … WHERE publicado\nAND unaccent(nombre | alias | unidad |\nsigla | servicios | edificio) ILIKE '%titulos%'\nORDER BY nombre LIMIT 20
+DB --> S : filas
+S --> C : resultados[] (lat, lon, url_ficha)
+deactivate S
+C --> UI : JSON {q, total, resultados}
+deactivate C
+alt hay resultados
+  UI -> UI : listar, marcar puntos y encuadrar el mapa
+else sin resultados
+  UI -> Visitante : «No encontramos oficinas para…»
+end
+@enduml

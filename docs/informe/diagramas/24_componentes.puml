@@ -1,0 +1,45 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe cmp Diagrama de componentes
+skinparam nodesep 70
+skinparam ranksep 60
+component "Portal web\n(Leaflet)" as PW
+component "Visor SIG\n(Leaflet + Geoman)" as VS
+component "Panel del personal" as PP
+component "Admin Django\n(GISModelAdmin)" as AD
+component "API GeoJSON pública\n(portal.views.api)" as API
+component "API SIG\n(capas.views)" as APISIG
+component "Motor de consultas\nespaciales\n(capas.consultas)" as MC
+component "Importador / Exportador\n(GDAL · ogr2ogr)" as IE
+component "Generador QR\n(segno)" as QR
+component "Modelo de datos común\n(GeoDjango ORM)" as ORM
+database "PostgreSQL + PostGIS\n(Supabase)" as DB
+component "Mapas base externos\n(OSM · Esri)" as MB
+interface "IConsultaMapa" as I1
+interface "IConsultasSIG" as I2
+interface "IGestionCapas" as I3
+interface "ITeselasXYZ" as I4
+interface "IPersistenciaEspacial" as I5
+interface "IFichaQR" as I6
+API - I1
+APISIG - I2
+APISIG - I3
+MB - I4
+ORM - I5
+QR - I6
+PW ..> I1
+PW ..> I4
+PW ..> I6
+VS ..> I2
+VS ..> I3
+VS ..> I4
+PP ..> I5
+AD ..> I5
+APISIG ..> MC
+APISIG ..> IE
+MC ..> I5
+API ..> I5
+IE ..> I5
+ORM --> DB : SQL / psycopg 3
+@enduml

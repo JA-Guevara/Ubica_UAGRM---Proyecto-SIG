@@ -1,0 +1,13 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe pkg Gestión de datos espaciales
+left to right direction
+package "Gestión de datos espaciales" as P {
+  label "(from Identificación de paquetes)" as lbl
+}
+usecase "CU06 Editar y publicar\nuna oficina\n(from Casos de uso)" as A
+usecase "CU07 Gestionar capas\nvectoriales\n(from Casos de uso)" as B
+P ..> A
+P ..> B
+@enduml

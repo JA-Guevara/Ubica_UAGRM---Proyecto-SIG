@@ -1,0 +1,23 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe stm Máquina de estados de Ambiente (oficina)
+[*] --> Borrador : importar_gpkg [sin --publicar] /\nINSERT ambiente
+[*] --> Publicado : importar_gpkg --publicar
+state Borrador {
+  Borrador : entry / validar RN4 (≤ 10 m) y RN7 (piso)
+  Borrador : do / no visible en el portal público
+}
+state Publicado {
+  state "Sin verificar" as SV
+  state "Verificado en campo" as VC
+  [*] --> SV
+  SV --> VC : editar [verificado_en asignada]
+  Publicado : do / visible en mapa, búsqueda y ficha con QR
+}
+Borrador --> Publicado : publicar [editor del mismo grupo]
+Publicado --> Borrador : retirar [editor del mismo grupo]
+Borrador --> Borrador : editar [ubicación y piso válidos] / UPDATE
+Publicado --> Publicado : editar [ubicación y piso válidos] / UPDATE
+Borrador --> [*] : eliminar [administrador] / DELETE
+@enduml

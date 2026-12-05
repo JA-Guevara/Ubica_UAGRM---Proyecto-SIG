@@ -1,0 +1,36 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe deployment Diagrama de despliegue (UML 2.5)
+
+node "<<device>>\nDispositivo del usuario\n(PC o celular)" as DEV #E1EEFB {
+  node "<<execution environment>>\nNavegador web\n(Chrome · Firefox · Edge · Safari)" as NAV #F2F8FE {
+    artifact "Portal público\n(HTML · CSS · JS · Leaflet 1.9.4)" as A1
+    artifact "Visor SIG y Layout\n(Leaflet · Geoman)" as A2
+    artifact "Panel del personal\ny Admin Django" as A3
+  }
+}
+node "<<device>>\nServidor de aplicación" as SRV #E6F2DF {
+  node "<<execution environment>>\nPython 3.12 · Gunicorn" as PY #F4FAF0 {
+    artifact "UbicaUAGRM\n(Django 6.1 + GeoDjango)" as APP
+    artifact ".env\n(configuración y\nmapas base)" as ENV
+  }
+  node "<<library>>\nGDAL · GEOS · PROJ\n(OSGeo4W)" as GDAL #FCF2E3
+}
+node "<<cloud>>\nSupabase" as SUP #FFF4D6 {
+  database "PostgreSQL 17\n+ PostGIS 3\n+ unaccent" as DB
+}
+node "<<cloud>>\nServicios de teselas" as TIL #FBE4E4 {
+  artifact "OpenStreetMap\n(calles)" as OSM
+  artifact "Esri World Imagery\n(satélite)" as ESRI
+}
+node "<<device>>\nEstación de digitalización" as EST #EEE8F5 {
+  artifact "QGIS 3 / ArcMap 10.8" as QGIS
+  artifact "edificio_vicerrectorado.gpkg\n(WGS84)" as GPKG
+}
+NAV -- SRV : HTTPS\n(HTML, GeoJSON, JSON)
+SRV -- SUP : TCP 5432 · SSL\n(psycopg 3, Session pooler)
+NAV -- TIL : HTTPS · teselas XYZ
+EST ..> SRV : manage.py importar_gpkg
+APP ..> GDAL : usa
+@enduml

@@ -1,0 +1,253 @@
+@startuml
+!include ea.iuml
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
+mainframe class Modelo entidad-relación · modelo de datos común (geodatos)
+note as N1
+  Todas las tablas de datos tienen grupo_id → geodatos_grupo
+  (número del tema del enunciado, 1 a 22). Se omiten esas
+  relaciones para la legibilidad del diagrama.
+end note
+class geodatos_grupo {
+  codigo: VARCHAR(20)
+  tema: VARCHAR(160)
+  contacto: VARCHAR(180)
+  ..
+  «PK»
+  id: SMALLINT
+}
+class geodatos_sede {
+  codigo: VARCHAR(40)
+  nombre: VARCHAR(180)
+  tipo: VARCHAR(30)
+  municipio: VARCHAR(120)
+  direccion: VARCHAR(240)
+  geom: GEOMETRY(MULTIPOLYGON,4326)
+  area_m2: NUMERIC(12,2)
+  ..
+  «PK»
+  id: BIGINT
+}
+class geodatos_edificio {
+  codigo: VARCHAR(40)
+  nombre: VARCHAR(180)
+  alias: VARCHAR[]
+  uso: VARCHAR(20)
+  pisos: SMALLINT
+  ascensor: BOOLEAN
+  descripcion: TEXT
+  geom: GEOMETRY(MULTIPOLYGON,4326)
+  centro: GEOMETRY(POINT,4326)
+  area_m2: NUMERIC(12,2)
+  verificado_en: DATE
+  creado_en: TIMESTAMPTZ
+  actualizado_en: TIMESTAMPTZ
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  grupo_id: SMALLINT
+  sede_id: BIGINT
+}
+class geodatos_unidad {
+  codigo: VARCHAR(60)
+  nombre: VARCHAR(180)
+  sigla: VARCHAR(40)
+  alias: VARCHAR[]
+  tipo: VARCHAR(30)
+  responsable: VARCHAR(180)
+  cargo_responsable: VARCHAR(180)
+  descripcion: TEXT
+  servicios: VARCHAR[]
+  correo: VARCHAR(254)
+  web: VARCHAR(200)
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  grupo_id: SMALLINT
+  padre_id: BIGINT
+}
+class geodatos_tipoambiente {
+  codigo: VARCHAR(40)
+  nombre: VARCHAR(120)
+  categoria: VARCHAR(40)
+  color: VARCHAR(7)
+  icono: VARCHAR(40)
+  orden: SMALLINT
+  descripcion: TEXT
+  ..
+  «PK»
+  id: BIGINT
+}
+class geodatos_ambiente {
+  codigo: VARCHAR(60)
+  nombre: VARCHAR(180)
+  alias: VARCHAR[]
+  piso: SMALLINT
+  referencia: VARCHAR(240)
+  encargado: VARCHAR(180)
+  telefono: VARCHAR(40)
+  horario: VARCHAR(180)
+  servicios: VARCHAR[]
+  descripcion: TEXT
+  verificado_en: DATE
+  publicado: BOOLEAN
+  geom: GEOMETRY(POINT,4326)
+  creado_en: TIMESTAMPTZ
+  actualizado_en: TIMESTAMPTZ
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  edificio_id: BIGINT
+  grupo_id: SMALLINT
+  sede_id: BIGINT
+  tipo_ambiente_id: BIGINT
+  unidad_id: BIGINT
+}
+class geodatos_tipopunto {
+  codigo: VARCHAR(40)
+  nombre: VARCHAR(120)
+  categoria: VARCHAR(40)
+  color: VARCHAR(7)
+  icono: VARCHAR(40)
+  orden: SMALLINT
+  descripcion: TEXT
+  ..
+  «PK»
+  id: BIGINT
+}
+class geodatos_puntointeres {
+  codigo: VARCHAR(60)
+  nombre: VARCHAR(180)
+  piso: SMALLINT
+  accesible: BOOLEAN
+  nota: TEXT
+  extintor_agente: VARCHAR(20)
+  extintor_kg: NUMERIC(5,2)
+  extintor_vence: DATE
+  verificado_en: DATE
+  publicado: BOOLEAN
+  geom: GEOMETRY(POINT,4326)
+  creado_en: TIMESTAMPTZ
+  actualizado_en: TIMESTAMPTZ
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  edificio_id: BIGINT
+  grupo_id: SMALLINT
+  sede_id: BIGINT
+  tipo_punto_id: BIGINT
+}
+class geodatos_tipoarea {
+  codigo: VARCHAR(40)
+  nombre: VARCHAR(120)
+  categoria: VARCHAR(40)
+  color: VARCHAR(7)
+  icono: VARCHAR(40)
+  orden: SMALLINT
+  descripcion: TEXT
+  ..
+  «PK»
+  id: BIGINT
+}
+class geodatos_area {
+  codigo: VARCHAR(60)
+  nombre: VARCHAR(180)
+  material: VARCHAR(30)
+  capacidad: SMALLINT
+  acceso: VARCHAR(20)
+  nota: TEXT
+  verificado_en: DATE
+  publicado: BOOLEAN
+  geom: GEOMETRY(MULTIPOLYGON,4326)
+  area_m2: NUMERIC(12,2)
+  creado_en: TIMESTAMPTZ
+  actualizado_en: TIMESTAMPTZ
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  grupo_id: SMALLINT
+  sede_id: BIGINT
+  unidad_id: BIGINT
+  tipo_area_id: BIGINT
+}
+class geodatos_tipovia {
+  codigo: VARCHAR(40)
+  nombre: VARCHAR(120)
+  categoria: VARCHAR(40)
+  color: VARCHAR(7)
+  icono: VARCHAR(40)
+  orden: SMALLINT
+  descripcion: TEXT
+  ..
+  «PK»
+  id: BIGINT
+}
+class geodatos_via {
+  codigo: VARCHAR(60)
+  nombre: VARCHAR(180)
+  superficie: VARCHAR(30)
+  techado: BOOLEAN
+  accesible: BOOLEAN
+  verificado_en: DATE
+  publicado: BOOLEAN
+  geom: GEOMETRY(LINESTRING,4326)
+  longitud_m: NUMERIC(12,2)
+  creado_en: TIMESTAMPTZ
+  actualizado_en: TIMESTAMPTZ
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  grupo_id: SMALLINT
+  sede_id: BIGINT
+  tipo_via_id: BIGINT
+}
+class geodatos_foto {
+  ruta: VARCHAR(240)
+  tipo: VARCHAR(20)
+  principal: BOOLEAN
+  descripcion: TEXT
+  tomada_en: DATE
+  creado_en: TIMESTAMPTZ
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  ambiente_id: BIGINT
+  area_id: BIGINT
+  edificio_id: BIGINT
+  grupo_id: SMALLINT
+  punto_interes_id: BIGINT
+}
+geodatos_sede "0..1" -- "0..*" geodatos_edificio : sede_id
+geodatos_unidad "0..1" -- "0..*" geodatos_unidad : padre_id
+geodatos_edificio "0..1" -- "0..*" geodatos_ambiente : edificio_id
+geodatos_sede "0..1" -- "0..*" geodatos_ambiente : sede_id
+geodatos_tipoambiente "1" -- "0..*" geodatos_ambiente : tipo_ambiente_id
+geodatos_unidad "0..1" -- "0..*" geodatos_ambiente : unidad_id
+geodatos_edificio "0..1" -- "0..*" geodatos_puntointeres : edificio_id
+geodatos_sede "0..1" -- "0..*" geodatos_puntointeres : sede_id
+geodatos_tipopunto "1" -- "0..*" geodatos_puntointeres : tipo_punto_id
+geodatos_sede "0..1" -- "0..*" geodatos_area : sede_id
+geodatos_unidad "0..1" -- "0..*" geodatos_area : unidad_id
+geodatos_tipoarea "1" -- "0..*" geodatos_area : tipo_area_id
+geodatos_sede "0..1" -- "0..*" geodatos_via : sede_id
+geodatos_tipovia "1" -- "0..*" geodatos_via : tipo_via_id
+geodatos_ambiente "0..1" -- "0..*" geodatos_foto : ambiente_id
+geodatos_area "0..1" -- "0..*" geodatos_foto : area_id
+geodatos_edificio "0..1" -- "0..*" geodatos_foto : edificio_id
+geodatos_puntointeres "0..1" -- "0..*" geodatos_foto : punto_interes_id
+@enduml

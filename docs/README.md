@@ -7,7 +7,9 @@ docs/
 ├─ README.md                    este índice y tablero de control
 ├─ bitacora-agentes.md          cierre de cada tarea (lo escribe el agente al terminar)
 ├─ 00-fundamentos/
-│  └─ postgis-componentes.md    PostgreSQL + PostGIS en Supabase: qué pieza hace qué
+│  ├─ postgis-componentes.md    PostgreSQL + PostGIS en Supabase: qué pieza hace qué
+│  ├─ revision-documentacion.md revisión cruzada de todos los documentos (04/12/2026)
+│  └─ referencia-informe.md     enunciado, pedido del docente y estructura del informe a replicar
 ├─ etapa-1-portal/              portal público, acceso del personal, panel y admin
 │  ├─ PLAN.md                   diagnóstico, agentes, olas, matriz de archivos y pruebas
 │  ├─ ENMAQUETADO.md            pantallas, estados y textos exactos
@@ -16,7 +18,7 @@ docs/
 │  ├─ tareas/
 │  │  ├─ ola-0-contrato/        O0.1 · W0.1 · W0.2 · W0.3
 │  │  ├─ ola-1-implementacion/  O1.1 · O1.2 · W1.1 · W1.2 · W1.3 · W1.4 · W1.5
-│  │  └─ ola-2-integracion/     Q2.1
+│  │  └─ ola-2-integracion/     Q2.1 · Q2.2
 │  ├─ verificacion/             configuración de verificar.py por tarea
 │  ├─ verificar.py              python UbicaUAGRM/docs/etapa-1-portal/verificar.py <ID>
 │  ├─ capturas/                 referencia visual (claro, oscuro, móvil)
@@ -30,10 +32,10 @@ docs/
 | Etapa | Alcance | Estado |
 |---|---|---|
 | 0 · Base | Estructura Django, configuración por `.env`, PostGIS activo, comandos `verificar` y `proteger_tablas` | Hecha |
-| **1 · Portal** | Modelo común (grupo, sede, edificio, unidad, tipo de ambiente, ambiente), importador del GeoPackage, portal público con búsqueda y QR, acceso del personal, panel por grupo, admin con mapa | **Planificada · lista para la Ola 0** |
-| 2 · Capas complementarias | Puntos de interés, áreas, vías y fotos | Pendiente |
-| 3 · Herramientas SIG | Consultas por atributos y por ubicación, buffer, crear capa desde selección | Pendiente |
-| 4 · Salidas | Rutas (ítem 22), layout e impresión del plano | Pendiente |
+| **1 · Portal** | Modelo común (grupo, sede, edificio, unidad, tipo de ambiente, ambiente), importador del GeoPackage, portal público con búsqueda y QR, acceso del personal, panel por grupo, admin con mapa | **Hecha (64 pruebas OK + migrado en Supabase)** |
+| **2 · Capas complementarias** | Puntos de interés, áreas, vías, fotos y motor genérico (`apps/capas`: crear/importar/exportar/simbología/plantillas) | **Hecha** |
+| **3 · Herramientas SIG** | Tabla de atributos editable, Select by Attributes, Select by Location, Buffer/cercana, crear capa desde selección, digitalización Leaflet-Geoman, historial | **Hecha** |
+| **4 · Salidas** | Plano cartográfico con grilla WGS84, norte, escala, leyenda, tabla de infraestructura, exportación PDF (`/visor/layout/`) y OpenAPI (`/api/docs/`) | **Hecha** |
 
 ### Etapa 1 · avance por tarea
 
@@ -41,20 +43,21 @@ Marca `[x]` cuando `verificar.py <ID>` dé **OK** y el cierre esté en la bitác
 
 | Ola | Tarea | Agente | Estado |
 |---|---|---|---|
-| 0 | O0.1 Modelo de datos, reglas y pruebas de datos | A1 | [ ] |
-| 0 | W0.1 Rutas del portal y sistema visual con tema | A2 | [ ] |
-| 0 | W0.3 Pruebas del portal público y la API | A2 | [ ] |
-| 0 | W0.2 Formularios y pruebas de acceso y panel | A3 | [ ] |
-| — | Fusionar ramas de la Ola 0 en `main` | Responsable | [ ] |
-| 1 | O1.1 Cálculos al guardar e importador | A1 | [ ] |
-| 1 | O1.2 Admin con mapa, marca y roles | A1 | [ ] |
-| 1 | W1.1 API del mapa y búsqueda | A2 | [ ] |
-| 1 | W1.2 Portal público | A2 | [ ] |
-| 1 | W1.3 Ficha con QR y 404 | A2 | [ ] |
-| 1 | W1.4 Acceso del personal | A3 | [ ] |
-| 1 | W1.5 Panel y edición con mapa | A3 | [ ] |
-| — | Fusionar ramas de la Ola 1 en `main` | Responsable | [ ] |
-| 2 | Q2.1 Retirar Office, limpiar y suite completa | A1 | [ ] |
+| 0 | O0.1 Modelo de datos, reglas y pruebas de datos | A1 | [x] |
+| 0 | W0.1 Rutas del portal y sistema visual con tema | A2 | [x] |
+| 0 | W0.3 Pruebas del portal público y la API | A2 | [x] |
+| 0 | W0.2 Formularios y pruebas de acceso y panel | A3 | [x] |
+| — | Fusionar ramas de la Ola 0 en `main` | Responsable | [x] |
+| 1 | O1.1 Cálculos al guardar e importador | A1 | [x] |
+| 1 | O1.2 Admin con mapa, marca y roles | A1 | [x] |
+| 1 | W1.1 API del mapa y búsqueda | A2 | [x] |
+| 1 | W1.2 Portal público | A2 | [x] |
+| 1 | W1.3 Ficha con QR y 404 | A2 | [x] |
+| 1 | W1.4 Acceso del personal | A3 | [x] |
+| 1 | W1.5 Panel y edición con mapa | A3 | [x] |
+| — | Fusionar ramas de la Ola 1 en `main` | Responsable | [x] |
+| 2 | Q2.1 Retirar Office, limpiar y suite completa | A1 | [x] |
+| 2 | Q2.2 Mapas base configurables en .env (fuente externa) | A2 | [x] |
 
 ## Cómo se ejecuta una tarea
 

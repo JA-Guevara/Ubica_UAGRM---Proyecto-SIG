@@ -1,0 +1,13 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe pkg Seguridad y acceso
+left to right direction
+actor "Editor de grupo\n(from Actores)" as E
+package "Seguridad y acceso" {
+ usecase "CU05 Iniciar sesión\ndel personal" as A
+}
+actor "Administrador SIG\n(from Actores)" as AD
+E -- A
+A -- AD
+@enduml

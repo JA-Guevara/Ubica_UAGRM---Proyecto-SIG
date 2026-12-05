@@ -1,0 +1,120 @@
+' Estilo Sparx Enterprise Architect 17 (tema por defecto)
+' Colores muestreados de los diagramas EA de los informes de referencia:
+'   clases, tablas, componentes, nodos, estados  -> crema EA   #FCF2E3 -> #F9E3C3
+'   casos de uso                                -> celeste EA #E5F2FE -> #C3E1FC
+'   paquetes                                    -> rosado EA  #FAF3F0
+'   actores                                     -> crema      #FEF2DD
+'   bordes gris EA #5A5A5A / #8C8882, sombra #CDC5B9, texto negro
+skinparam backgroundColor #FFFFFF
+skinparam dpi 160
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam shadowing true
+skinparam roundCorner 6
+skinparam ArrowColor #4D4D4D
+skinparam ArrowFontColor #303030
+skinparam ArrowFontSize 10
+skinparam ArrowThickness 0.9
+skinparam linetype ortho
+skinparam frame {
+  BackgroundColor #FFFFFF
+  BorderColor #707070
+  FontColor #000000
+  FontSize 11
+}
+skinparam class {
+  BackgroundColor #FCF2E3\#F9E3C3
+  BorderColor #8C8882
+  FontColor #000000
+  FontStyle bold
+  AttributeFontColor #000000
+  AttributeFontSize 10
+  StereotypeFontColor #303030
+  HeaderBackgroundColor #FDF6EC\#FAE9D1
+}
+skinparam usecase {
+  BackgroundColor #E5F2FE\#C3E1FC
+  BorderColor #5B7393
+  FontColor #000000
+  FontSize 10
+}
+skinparam actor {
+  BackgroundColor #FEF2DD
+  BorderColor #3C3C3C
+  FontColor #000000
+  FontSize 10
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #5A5A5A
+  FontColor #000000
+}
+skinparam package {
+  BackgroundColor #FAF3F0
+  BorderColor #5A5A5A
+  FontColor #000000
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #F7F5F8
+  BorderColor #9A93A0
+  FontColor #333333
+  FontSize 10
+  FontStyle italic
+}
+skinparam component {
+  BackgroundColor #FCF2E3\#F9E3C3
+  BorderColor #8C8882
+  FontColor #000000
+  FontSize 10
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #5A5A5A
+}
+skinparam node {
+  BackgroundColor #FCF2E3\#F9E3C3
+  BorderColor #8C8882
+  FontColor #000000
+}
+skinparam artifact {
+  BackgroundColor #FFFFFF\#FCF2E3
+  BorderColor #8C8882
+  FontSize 10
+}
+skinparam database {
+  BackgroundColor #FCF2E3\#F9E3C3
+  BorderColor #8C8882
+}
+skinparam cloud {
+  BackgroundColor #FCF2E3\#F9E3C3
+  BorderColor #8C8882
+}
+skinparam state {
+  BackgroundColor #FCF2E3\#F9E3C3
+  BorderColor #8C8882
+  FontColor #000000
+  AttributeFontColor #000000
+  StartColor #000000
+  EndColor #000000
+}
+skinparam sequence {
+  LifeLineBorderColor #8C8882
+  LifeLineBackgroundColor #FCF2E3
+  ParticipantBackgroundColor #FCF2E3\#F9E3C3
+  ParticipantBorderColor #8C8882
+  ParticipantFontColor #000000
+  ActorBackgroundColor #FEF2DD
+  ActorBorderColor #3C3C3C
+  BoxBackgroundColor #FFFFFF
+  GroupBackgroundColor #FFFFFF
+  GroupHeaderFontColor #000000
+  GroupFontColor #333333
+  GroupBorderColor #707070
+  DividerBackgroundColor #FCF2E3
+  ReferenceBackgroundColor #FCF2E3
+}
+skinparam stereotypeCBackgroundColor #F9E3C3
+hide circle
+set separator none
+skinparam sequenceGroupBodyBackgroundColor #FFFFFF

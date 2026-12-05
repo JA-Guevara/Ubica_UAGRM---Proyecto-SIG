@@ -1,0 +1,29 @@
+@startuml
+!include ea.iuml
+mainframe sd CU04: Realizar consultas espaciales y por atributos (Select by Location)
+autonumber
+actor Visitante
+participant "UI_VisorSIG\n(visor.js)" as UI
+participant "CtrlConsulta\n(api_sig_sel_ubicacion)" as C
+participant "ConsultasSIG\n(seleccionar_por_ubicacion)" as S
+database "PostgreSQL\n+ PostGIS" as DB
+Visitante -> UI : capa objetivo «Oficinas», capa origen «Edificios»,\npredicado «dentro de», método «Nueva selección»
+UI -> C : POST /api/sig/consultar/ubicacion/
+activate C
+C -> S : seleccionar_por_ubicacion(objetivo, origen,\n'dentro_de', distancia_m, modo)
+activate S
+S -> S : _fuente_sql_postgis()\n(tabla segura, sin concatenar entradas)
+S -> DB : SELECT DISTINCT a.id FROM geodatos_ambiente a\nJOIN geodatos_edificio b ON ST_Within(a.geom, b.geom)\nWHERE a.publicado (consulta parametrizada)
+DB --> S : ids coincidentes
+S -> S : combinar con la selección actual\n(nueva · añadir · quitar · desde la selección)
+S --> C : {coincidentes, ids}
+deactivate S
+C --> UI : JSON
+deactivate C
+UI -> UI : resaltar en el mapa y filtrar la tabla de atributos
+UI --> Visitante : «10 de 10 seleccionados»
+opt Select by Attributes
+  UI -> C : POST /api/sig/consultar/atributos/ (campo, operador, valor, AND/OR)
+  C --> UI : ids
+end
+@enduml

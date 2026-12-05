@@ -1,0 +1,20 @@
+@startuml
+!include ea.iuml
+mainframe pkg Identificación de paquetes
+skinparam linetype polyline
+package "Portal público" as P1 {
+}
+note right of P1 : Búsqueda de oficinas por nombre, sigla o trámite,\nficha con código QR (ítem 21) y oficinas cercanas\nsobre el mapa universitario.
+package "Análisis espacial (Visor SIG)" as P2 {
+}
+note right of P2 : Consultas Select by Attributes / Select by Location,\nbuffer geodésico, entidad más cercana, tabla de atributos,\nplano digital con leyenda y exportación (GeoJSON, CSV, Shapefile).
+package "Gestión de datos espaciales" as P3 {
+}
+note right of P3 : Edición de atributos y ubicación de oficinas, publicación,\ncreación e importación de capas, digitalización e historial\nde cambios sobre PostGIS (WGS84).
+package "Seguridad y acceso" as P4 {
+}
+note right of P4 : Inicio y cierre de sesión del personal, roles Editores y\nAdministrador y restricción de edición por grupo de trabajo.
+P1 -[hidden]down- P2
+P2 -[hidden]down- P3
+P3 -[hidden]down- P4
+@enduml

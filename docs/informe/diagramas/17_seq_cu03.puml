@@ -1,0 +1,29 @@
+@startuml
+!include ea.iuml
+mainframe sd CU03: Encontrar oficinas cercanas o en un radio
+autonumber
+actor Visitante
+participant "UI_VisorSIG\n(visor.js)" as UI
+participant "CtrlBuffer\n(api_sig_buffer)" as C
+participant "ConsultasSIG\n(buffer_y_cercana)" as S
+database "PostgreSQL\n+ PostGIS" as DB
+Visitante -> UI : elige radio (100 m) y\nhace clic en el mapa (o usa su GPS)
+UI -> C : POST /api/sig/consultar/buffer/\n{lat, lon, radio_m}
+activate C
+C -> S : buffer_y_cercana(lat, lon, radio_m)
+activate S
+S -> DB : ST_Buffer(punto::geography, radio_m)
+DB --> S : polígono del buffer (GeoJSON)
+loop por cada capa visible
+  S -> DB : ST_DWithin(geom::geography, punto::geography, radio_m)\nORDER BY ST_Distance
+  DB --> S : entidades dentro del radio
+  S -> DB : ORDER BY geom <-> punto LIMIT 1 (índice GiST)
+  DB --> S : entidad más cercana y su distancia
+end
+S --> C : {buffer, resultados[], mas_cercana}
+deactivate S
+C --> UI : JSON
+deactivate C
+UI -> UI : dibujar círculo, resaltar entidades\ny trazar línea a la más cercana
+UI --> Visitante : «Buffer 100 m: 8 entidades dentro»
+@enduml

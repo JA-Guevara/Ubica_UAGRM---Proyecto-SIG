@@ -1,0 +1,96 @@
+@startuml
+!include ea.iuml
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
+mainframe class Modelo entidad-relación · motor de capas, usuarios e historial
+class capas_capa {
+  codigo: VARCHAR(60)
+  nombre: VARCHAR(180)
+  descripcion: TEXT
+  tipo_geometria: VARCHAR(20)
+  campos: JSONB
+  simbologia: JSONB
+  orden: INTEGER
+  visible: BOOLEAN
+  publicada: BOOLEAN
+  creado_en: TIMESTAMPTZ
+  actualizado_en: TIMESTAMPTZ
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  creado_por_id: INTEGER
+  grupo_id: SMALLINT
+}
+class capas_entidad {
+  geom: GEOMETRY(GEOMETRY,4326)
+  atributos: JSONB
+  area_m2: NUMERIC(14,2)
+  longitud_m: NUMERIC(14,2)
+  lat: DOUBLE PRECISION
+  lon: DOUBLE PRECISION
+  creado_en: TIMESTAMPTZ
+  actualizado_en: TIMESTAMPTZ
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  capa_id: BIGINT
+  creado_por_id: INTEGER
+  grupo_id: SMALLINT
+}
+class capas_historialcambio {
+  capa_codigo: VARCHAR(80)
+  entidad_ref: VARCHAR(80)
+  accion: VARCHAR(20)
+  usuario_nombre: VARCHAR(150)
+  fecha: TIMESTAMPTZ
+  valores_anteriores: JSONB
+  valores_nuevos: JSONB
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  usuario_id: INTEGER
+}
+class geodatos_perfilusuario {
+  ..
+  «PK»
+  id: BIGINT
+  ..
+  «FK»
+  grupo_id: SMALLINT
+  usuario_id: INTEGER
+}
+class auth_user {
+  username: VARCHAR(150)
+  password: VARCHAR(128)
+  is_staff: BOOLEAN
+  is_superuser: BOOLEAN
+  is_active: BOOLEAN
+  last_login: TIMESTAMPTZ
+  ..
+  «PK»
+  id: INTEGER
+}
+class geodatos_grupo {
+  codigo: VARCHAR(20)
+  tema: VARCHAR(160)
+  contacto: VARCHAR(180)
+  ..
+  «PK»
+  id: SMALLINT
+}
+auth_user "0..1" -- "0..*" capas_capa : creado_por_id
+geodatos_grupo "0..1" -- "0..*" capas_capa : grupo_id
+capas_capa "1" -- "0..*" capas_entidad : capa_id
+auth_user "0..1" -- "0..*" capas_entidad : creado_por_id
+geodatos_grupo "0..1" -- "0..*" capas_entidad : grupo_id
+auth_user "0..1" -- "0..*" capas_historialcambio : usuario_id
+geodatos_grupo "1" -- "0..*" geodatos_perfilusuario : grupo_id
+auth_user "1" -- "0..*" geodatos_perfilusuario : usuario_id
+@enduml

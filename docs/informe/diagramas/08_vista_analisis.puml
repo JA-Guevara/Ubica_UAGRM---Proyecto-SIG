@@ -1,0 +1,17 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe pkg Análisis espacial (Visor SIG)
+left to right direction
+actor "Visitante\n(from Actores)" as V
+actor "Editor de grupo\n(from Actores)" as E
+package "Análisis espacial (Visor SIG)" {
+ usecase "CU04 Realizar consultas\nespaciales y por atributos" as A
+ usecase "CU08 Generar plano digital,\ntabla de infraestructura y exportar" as B
+}
+actor "Administrador SIG\n(from Actores)" as AD
+V -- A
+V -- B
+E -- A
+B -- AD
+@enduml

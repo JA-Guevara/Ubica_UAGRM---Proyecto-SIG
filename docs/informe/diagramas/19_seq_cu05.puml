@@ -1,0 +1,33 @@
+@startuml
+!include ea.iuml
+mainframe sd CU05: Iniciar sesión del personal
+autonumber
+actor "Editor de grupo" as E
+participant "UI_Acceso\n(login.html)" as UI
+participant "CtrlAcceso\n(AccesoView)" as C
+participant "AccesoForm" as F
+participant "Autenticación\nDjango" as AU
+database "PostgreSQL" as DB
+E -> UI : ingresa usuario y contraseña
+UI -> C : POST /acceso/ (csrf, next)
+activate C
+C -> F : is_valid()
+activate F
+F -> AU : authenticate(usuario, contraseña)
+AU -> DB : SELECT auth_user (hash PBKDF2)
+DB --> AU : usuario
+alt credenciales inválidas
+  F --> C : error credenciales_invalidas
+  C --> UI : «Usuario o contraseña incorrectos.»
+else inactivo o sin is_staff
+  F --> C : error cuenta_sin_permiso
+  C --> UI : «Tu cuenta no tiene acceso al panel.»
+else válido
+  F --> C : usuario
+  deactivate F
+  C -> AU : login(request, usuario) (sesión)
+  C --> UI : 302 → next seguro o /panel/
+end
+deactivate C
+UI --> E : panel de oficinas de su grupo
+@enduml

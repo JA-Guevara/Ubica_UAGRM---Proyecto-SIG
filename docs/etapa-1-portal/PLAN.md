@@ -76,6 +76,8 @@ Fuente del diagnóstico: Revisión del repo UbicaUAGRM (04/12/2026, 8 pruebas en
 | Nota | Fusión entre olas | Al terminar cada ola se fusionan las ramas de los agentes en main antes de empezar la siguiente. Dentro de una ola nadie toca archivos de otro agente. |
 | Nota | Guía del repo | Se creó UbicaUAGRM/CLAUDE.md con estructura, comandos y reglas transversales; el paquete no las repite. |
 | Nota | Coordinación con el Grupo 16 | El Grupo 16 (Vicerrectorado 1) mapea oficinas parecidas con otro esquema. No bloquea este CU; el alcance se confirma con el docente. |
+| Nota | Mapas base como fuente externa (v1.1) | A pedido del equipo, las URLs de OpenStreetMap y Esri pasan a .env para mostrarlas como fuente externa configurable. Los agentes de la Ola 1 ya las escribieron fijas en map.js, panel.js y ficha.html; Q2.2 las centraliza sin cambiar el comportamiento. Su prueba (test_mapas_base) la escribe y la pasa la misma tarea porque el cambio llegó después de la Ola 0; es un ajuste pequeño y aislado. |
+| Revisar | .env.example no está en el repo | Se eliminó del repo. Es la plantilla sin secretos que documenta las variables; Q2.2 lo vuelve a crear (solo nombres y valores no secretos, DB_PASSWORD y SECRET_KEY vacíos). |
 
 ## 3. Agentes
 
@@ -90,12 +92,12 @@ Fuente del diagnóstico: Revisión del repo UbicaUAGRM (04/12/2026, 8 pruebas en
 | Agente | Ola 0 · Contrato ejecutable | Ola 1 · Implementación en paralelo | Ola 2 · Integración |
 |---|---|---|---|
 | A1 Datos y administración | O0.1 | O1.1, O1.2 | Q2.1 |
-| A2 Portal público | W0.1, W0.3 | W1.1, W1.2, W1.3 | — |
+| A2 Portal público | W0.1, W0.3 | W1.1, W1.2, W1.3 | Q2.2 |
 | A3 Acceso y panel | W0.2 | W1.4, W1.5 | — |
 
 - **Ola 0** deja: modelos y migraciones con catálogos, reglas RN3–RN7 en el modelo, rutas con nombre (stubs 501), tokens de diseño y base.html con selector de tema, y todas las pruebas de aceptación escritas
 - **Ola 1** deja: importador y admin con mapa (A1), API, portal y ficha con QR (A2), acceso y panel (A3), cada uno con sus pruebas en verde
-- **Ola 2** deja: Office retirado, CSS antiguo eliminado, README al día y suite completa en verde
+- **Ola 2** deja: Office retirado, CSS antiguo eliminado, README al día y suite completa en verde; mapas base configurables en .env y documentados como fuente externa
 
 ## 5. Matriz de archivos
 
@@ -168,7 +170,16 @@ Fuente del diagnóstico: Revisión del repo UbicaUAGRM (04/12/2026, 8 pruebas en
 | `UbicaUAGRM/apps/portal/migrations/0003_eliminar_office.py` | crear | A1 | 2 | Q2.1 | `UbicaUAGRM/apps/portal/migrations/0002_demo_office.py` · Generada con makemigrations portal --name eliminar_office (DeleteModel). |
 | `UbicaUAGRM/apps/portal/admin.py` | reescribir | A1 | 2 | Q2.1 | Quitar el registro de Office; el admin de datos vive en apps/geodatos/admin.py. |
 | `UbicaUAGRM/apps/portal/static/portal/site.css` | eliminar | A1 | 2 | Q2.1 | Ya no lo carga ninguna plantilla (comprobar con búsqueda de «site.css»). |
-| `UbicaUAGRM/README.md` | modificar | A1 | 2 | Q2.1 | Agregar: importar_gpkg, crear_roles, rutas del portal, panel y admin, y cómo cambiar el tema. |
+| `UbicaUAGRM/README.md` | modificar | A1 | 2 | Q2.1 | Agregar: importar_gpkg, crear_roles, rutas del portal, panel y admin, y cómo cambiar el tema. Incluir la sección «Fuentes externas»: los mapas base (OpenStreetMap y Esri World Imagery) se configuran con las variables MAPA_BASE_* de .env y no requieren clave. |
+| `UbicaUAGRM/config/settings/base.py` | modificar | A2 | 2 | Q2.2 | Agregar MAPAS_BASE leyendo las 5 variables MAPA_BASE_* con env(..., default=...) exactamente como CONTRATO.otros; y 'apps.portal.context_processors.mapas_base' en TEMPLATES[0]['OPTIONS']['context_processors']. |
+| `UbicaUAGRM/apps/portal/context_processors.py` | crear | A2 | 2 | Q2.2 | `UbicaUAGRM/apps/portal/urls.py` · def mapas_base(request): return {'mapas_base': settings.MAPAS_BASE}. Del ancla solo el estilo de imports y docstring. |
+| `UbicaUAGRM/apps/portal/templates/portal/base.html` | modificar | A2 | 2 | Q2.2 | Antes de extra_scripts: {{ mapas_base\|json_script:"mapas-base" }}. |
+| `UbicaUAGRM/apps/portal/static/portal/map.js` | modificar | A2 | 2 | Q2.2 | Reemplaza las URLs y atribuciones fijas por JSON.parse(document.getElementById('mapas-base').textContent); los botones Mapa/Satélite usan nombre de cada entrada. |
+| `UbicaUAGRM/apps/portal/static/portal/js/panel.js` | modificar | A2 | 2 | Q2.2 | Igual que map.js: usa mapas_base.calles. |
+| `UbicaUAGRM/apps/portal/templates/portal/ficha.html` | modificar | A2 | 2 | Q2.2 | El minimapa usa mapas_base.calles en vez de la URL fija. |
+| `UbicaUAGRM/.env.example` | crear | A2 | 2 | Q2.2 | `UbicaUAGRM/config/env.py` · Plantilla sin secretos con todas las variables que lee config/env.py y settings: SECRET_KEY= (vacío), DEBUG, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD= (vacío), DB_SSLMODE, comentario del Session pooler con <REGION> y <PROJECT_REF> como marcadores, y la sección «# Mapas base (servicios externos, sin clave)» con las 5 MAPA_BASE_* y sus valores por defecto. |
+| `UbicaUAGRM/apps/core/management/commands/verificar.py` | modificar | A2 | 2 | Q2.2 | Nuevo paso 5 «Mapas base (servicios externos)»: por cada entrada de settings.MAPAS_BASE muestra nombre y dominio (urlparse) y pide la tesela {z}=0,{x}=0,{y}=0,{s}=a con urllib (timeout 5 s, User-Agent UbicaUAGRM); OK si responde 200, si no lo marca con falla y la ayuda «Revisa la conexión a internet o la variable MAPA_BASE_* en .env». |
+| `UbicaUAGRM/apps/portal/tests/test_mapas_base.py` | crear | A2 | 2 | Q2.2 | Imita la estructura de apps/portal/tests/test_publico.py (la creó W0.3): TestCase con crear_datos_prueba() y self.client. |
 
 ## 6. Tareas
 
@@ -186,6 +197,7 @@ Fuente del diagnóstico: Revisión del repo UbicaUAGRM (04/12/2026, 8 pruebas en
 | [W1.4](tareas/ola-1-implementacion/W1.4.md) | A3 | 1 | Acceso del personal | W0.1, W0.2 | P3-acceso | intermedio |
 | [W1.5](tareas/ola-1-implementacion/W1.5.md) | A3 | 1 | Panel de oficinas y edición con mapa | W0.1, W0.2, O0.1, W1.4 | P4-panel, P5-editar | intermedio |
 | [Q2.1](tareas/ola-2-integracion/Q2.1.md) | A1 | 2 | Integración: retirar Office, limpiar y suite completa | O1.2, W1.2, W1.3, W1.5 | — | intermedio |
+| [Q2.2](tareas/ola-2-integracion/Q2.2.md) | A2 | 2 | Mapas base configurables en .env (fuente externa) | W1.2, W1.3, W1.5 | — | ligero |
 
 ## 7. Pruebas de aceptación
 
@@ -201,6 +213,7 @@ Fuente del diagnóstico: Revisión del repo UbicaUAGRM (04/12/2026, 8 pruebas en
 | `UbicaUAGRM/apps/portal/tests/test_ficha.py` | W0.3 | W1.3 | 6 |
 | `UbicaUAGRM/apps/portal/tests/test_acceso.py` | W0.2 | W1.4 | 8 |
 | `UbicaUAGRM/apps/portal/tests/test_panel.py` | W0.2 | W1.5 | 9 |
+| `UbicaUAGRM/apps/portal/tests/test_mapas_base.py` | Q2.2 | Q2.2 | 4 |
 
 ## 8. Criterio de finalización global
 

@@ -1,0 +1,41 @@
+@startuml
+!include ea.iuml
+mainframe sd CU06: Editar y publicar una oficina
+autonumber
+actor "Editor de grupo" as E
+participant "UI_Panel\n(panel.js)" as UI
+participant "CtrlPanel\n(panel_editar)" as C
+participant "AmbienteForm" as F
+participant "Ambiente\n(ORM)" as M
+participant "ServiciosGeodatos" as SG
+database "PostgreSQL\n+ PostGIS" as DB
+E -> UI : abre «Editar» y arrastra el punto
+UI -> UI : escribir lat / lon (6 decimales)
+E -> UI : «Guardar cambios»
+UI -> C : POST /panel/ambientes/<codigo>/editar/
+activate C
+C -> M : editables_por(usuario) [RN6: mismo grupo]
+alt oficina de otro grupo
+  C --> UI : 403 «Esta oficina pertenece a otro grupo»
+else mismo grupo
+  C -> F : is_valid()
+  F -> M : geom = Point(lon, lat, 4326) · full_clean()
+  M -> SG : validar_punto_edificio(geom, edificio, piso)
+  SG -> DB : ST_Distance(punto::geography, edificio::geography)
+  DB --> SG : 4.8 m
+  alt distancia > 10 m o piso fuera de rango
+    SG --> C : ValidationError (RN4 / RN7)
+    C --> UI : formulario con «La ubicación está a 37 m…»
+  else válido
+    C -> M : save() [sede automática desde el edificio]
+    M -> DB : UPDATE geodatos_ambiente
+    C --> UI : 302 /panel/ «Los cambios se guardaron»
+  end
+end
+deactivate C
+opt Publicar o retirar
+  UI -> C : POST /panel/ambientes/<codigo>/publicacion/
+  C -> DB : UPDATE publicado = NOT publicado
+  C --> UI : «… ahora está publicada en el mapa»
+end
+@enduml

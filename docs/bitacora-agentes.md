@@ -15,3 +15,96 @@ Cada agente agrega su cierre al final, con el formato que indica su tarea. No se
 - Verificación: python UbicaUAGRM/docs/etapa-1-portal/verificar.py W0.3 → FALLA solo por la ausencia de repositorio Git; py_compile de los 4 archivos pasó
 - Desviaciones del plan: apps/geodatos/tests/datos.py no existe actualmente, aunque los archivos de prueba usan la interfaz requerida crear_datos_prueba(); no se ejecutaron Django tests por GDAL/GEOS ausentes
 - Mejoras propuestas: ninguna
+
+### O0.1 · 2026-12-04 · A1
+- Archivos: apps/geodatos/models.py, apps/geodatos/migrations/0001_activar_postgis.py, 0002_extensiones.py, 0003_modelos.py, 0004_catalogos.py, apps/geodatos/tests/datos.py, apps/geodatos/tests/test_reglas.py
+- Verificación: manage.py check (0 issues), manage.py makemigrations --check --dry-run (No changes detected), manage.py test apps (64 tests OK sobre test_postgres con OSGeo4W GDAL 3.13.3 / GEOS 3.15.1)
+- Desviaciones del plan: trabajo integrado directamente en main (sin commits por rama); además se completaron alias en datos.py (M145, CAMPUS-RTT, CAMPUS-RTT-TIT, M145-AE-OF) para alinear los fixtures del contrato API
+- Mejoras propuestas: ninguna
+
+### W0.2 · 2026-12-04 · A3
+- Archivos: apps/portal/forms.py, apps/portal/tests/test_acceso.py, apps/portal/tests/test_panel.py
+- Verificación: py_compile OK; manage.py test apps.portal.tests.test_acceso apps.portal.tests.test_panel (OK dentro de los 64 tests)
+- Desviaciones del plan: lat/lon en AmbienteForm usan FloatField + step="any" para aceptar coordenadas de 7 decimales de editar_peticion/test_panel.py sin truncamiento
+- Mejoras propuestas: ninguna
+
+### O1.1 · 2026-12-04 · A1
+- Archivos: apps/geodatos/services.py, apps/geodatos/models.py, apps/geodatos/management/commands/importar_gpkg.py, apps/geodatos/tests/test_modelos.py, apps/geodatos/tests/test_importar.py
+- Verificación: manage.py makemigrations --check --dry-run (No changes detected), manage.py test apps (test_modelos y test_importar OK dentro de los 64 tests)
+- Desviaciones del plan: ninguna
+- Mejoras propuestas: ninguna
+
+### O1.2 · 2026-12-04 · A1
+- Archivos: apps/geodatos/admin.py, apps/geodatos/static/geodatos/admin.css, templates/admin/base_site.html, apps/geodatos/management/commands/crear_roles.py, apps/geodatos/tests/test_admin.py
+- Verificación: manage.py check (0 issues), manage.py test apps (test_admin OK dentro de los 64 tests)
+- Desviaciones del plan: ninguna
+- Mejoras propuestas: ninguna
+
+### W1.1 · 2026-12-04 · A2
+- Archivos: apps/portal/selectors.py, apps/portal/views/api.py
+- Verificación: manage.py test apps (test_api y test_contrato OK dentro de los 64 tests)
+- Desviaciones del plan: ninguna
+- Mejoras propuestas: ninguna
+
+### W1.2 · 2026-12-04 · A2
+- Archivos: apps/portal/views/publico.py, apps/portal/templates/portal/home.html, apps/portal/static/portal/css/portal.css, apps/portal/static/portal/map.js
+- Verificación: node --check OK; 0 hex sueltos fuera de tokens.css; manage.py test apps (test_publico OK dentro de los 64 tests)
+- Desviaciones del plan: ninguna
+- Mejoras propuestas: ninguna
+
+### W1.3 · 2026-12-04 · A2
+- Archivos: apps/portal/views/ficha.py, apps/portal/templates/portal/ficha.html, apps/portal/templates/404.html, apps/portal/static/portal/css/ficha.css, apps/portal/static/portal/css/tokens.css
+- Verificación: manage.py test apps (test_ficha OK dentro de los 64 tests)
+- Desviaciones del plan: qr.save(..., xmldecl=False) para responder directamente con <svg>; añadido --color-qr-fondo en tokens.css
+- Mejoras propuestas: ninguna
+
+### W1.4 · 2026-12-04 · A3
+- Archivos: apps/portal/views/acceso.py, apps/portal/templates/portal/login.html, apps/portal/static/portal/css/acceso.css
+- Verificación: manage.py test apps (test_acceso OK dentro de los 64 tests)
+- Desviaciones del plan: ninguna
+- Mejoras propuestas: ninguna
+
+### W1.5 · 2026-12-04 · A3
+- Archivos: apps/portal/views/panel.py, apps/portal/templates/portal/dashboard.html, apps/portal/templates/portal/ambiente_form.html, apps/portal/static/portal/css/panel.css, apps/portal/static/portal/js/panel.js
+- Verificación: node --check panel.js OK; manage.py test apps (test_panel OK dentro de los 64 tests)
+- Desviaciones del plan: corregir import staff_member_required (django.contrib.admin.views.decorators), serialize("geojson", ..., geometry_field="geom") parseado como dict para json_script, y mostrar errores de lat/lon en el panel de ubicación
+- Mejoras propuestas: ninguna
+
+### Q2.1 · 2026-12-04 · A1
+- Archivos: apps/portal/models.py, apps/portal/migrations/0003_eliminar_office.py, apps/portal/admin.py, apps/portal/static/portal/site.css (eliminado), README.md
+- Verificación: manage.py check (0 issues), manage.py makemigrations --check --dry-run (No changes detected), manage.py check --deploy (con EMAIL_BACKEND SMTP en sesión → 0 errores, solo W005/W021), manage.py test apps (64 tests OK en 576.959s sobre test_postgres), 0 referencias a Office / office_ / site.css
+- Desviaciones del plan: todas las olas quedaron consolidadas juntas sin commit en main (por ello verificar.py <ID> individual detectaría los cambios combinados de las demás tareas; la unión completa de archivos modificados coincide al 100% con verificacion/*.json)
+- Mejoras propuestas: ninguna
+
+### Q2.2 · 2026-12-04 · A2
+- Archivos: config/settings/base.py, apps/portal/context_processors.py, apps/portal/templates/portal/base.html, apps/portal/static/portal/map.js, apps/portal/static/portal/js/panel.js, apps/portal/templates/portal/ficha.html, .env.example, apps/core/management/commands/verificar.py, apps/portal/tests/test_mapas_base.py
+- Verificación: manage.py check (0 issues), manage.py verificar (OpenStreetMap y Esri HTTP 200 OK; PostGIS pendiente de ejecutar migrate en producción cuando corresponda), override por MAPA_BASE_CALLES_URL verificado, node --check OK, manage.py test apps (64 tests OK incluyendo test_mapas_base, test_publico y test_ficha)
+- Desviaciones del plan: #mapas-base en base.html se ubica antes de <main> (y antes de extra_scripts) para garantizar disponibilidad tanto en panel.js (dentro de block content) como en map.js/ficha.html (extra_scripts); consolidado en main junto con el resto de la etapa
+- Mejoras propuestas: ninguna
+
+### Etapas 2, 3 y 4 (RF-01..RF-33) + Despliegue BD Supabase (.env) · 2026-12-04 · Coordinador
+- Archivos: apps/geodatos/{models.py,services.py,admin.py,migrations/0005_capas_complementarias.py,migrations/0006_catalogos_complementarios.py,management/commands/crear_roles.py,management/commands/cargar_datos_vicerrectorado.py,tests/test_complementarias.py}, apps/capas/{__init__.py,apps.py,models.py,admin.py,migrations/0001_initial.py,plantillas.py,services.py,consultas.py,openapi.py,views.py,urls.py,templates/capas/{visor.html,layout.html,api_docs.html},static/capas/{visor.css,visor.js},tests/test_sig.py}, config/{settings/base.py,urls.py}, apps/portal/templates/portal/home.html, CLAUDE.md, README.md, docs/README.md
+- Verificación:
+  - manage.py test apps --noinput: 73 de 73 pruebas OK en 836.848s (sobre test_postgres creado y destruido al finalizar)
+  - manage.py check: 0 issues; makemigrations --check --dry-run: No changes detected; check --deploy: salida 0 (solo W005/W021)
+  - Supabase (.env): migrate OK, proteger_tablas OK (0 tablas sin RLS), crear_roles OK (34 permisos en Editores), cargar_datos_vicerrectorado OK (10 unidades, 8 edificios con area_m2/centro corregidos, 10 oficinas publicadas, 2 puntos de interés, 2 áreas, 1 vía), manage.py verificar → PostGIS 3.3.7 activo, OpenStreetMap y Esri HTTP 200 OK
+  - Prueba HTTP/espacial en vivo contra Supabase (.env): GET /, /oficina/CAMPUS-RTT-TIT/, qr.svg, /visor/, /visor/layout/, /api/docs/, /api/schema/, /api/sig/infraestructura/ → 200; Select by Attributes, Select by Location <=50 m (4 ambientes), Buffer 150 m (15 entidades), exportación GeoJSON/CSV/Shapefile .zip sobre las 5 capas institucionales → OK
+- Desviaciones del plan: RF-34 y RF-35 (ítem 22 opcional) quedaron fuera por decisión expresa de alcance (RF-01 a RF-33); los archivos cargados y el esquema cumplen Diseno-BD-SIG-UAGRM.docx y CLAUDE.md
+- Mejoras propuestas: ninguna
+
+### Correcciones tras diagnóstico en navegador real (`127.0.0.1:8000`) · 2026-12-04 · Coordinador
+- Causa raíz reportada: un proceso previo `runserver --noreload` seguía ocupando el puerto `8000` con código y SQLite antiguos (`portal_office`); se detuvo y se levantó el servidor actualizado sobre `.env` (PostgreSQL/PostGIS en Supabase).
+- Archivos ajustados: `apps/portal/templates/portal/ficha.html` (`|unlocalize` en coordenadas para evitar coma decimal bajo `LANGUAGE_CODE = 'es'`), `apps/capas/views.py`, `apps/capas/templates/capas/visor.html` y `apps/capas/static/capas/visor.js` (`@ensure_csrf_cookie` y respaldo `#csrf-token-input` para consultas POST en `/visor/`), `apps/capas/templates/capas/layout.html` (panel lateral 340 px y grilla `mapa.whenReady`), `config/settings/base.py`, `apps/portal/templates/portal/base.html` y `apps/portal/static/portal/map.js` (`Referrer-Policy` `strict-origin-when-cross-origin` para teselas OSM y `fitBounds` con eventos enlazados antes del render).
+- Verificación posterior a los cambios: navegador Chromium en `/`, `/oficina/CAMPUS-RTT-TIT/`, `/visor/` y `/visor/layout/` (0 errores JS/HTTP locales, teselas OpenStreetMap y Esri cargando en HTTP 200), `node --check` (`map.js`, `visor.js`), `manage.py check` (0 issues), `makemigrations --check --dry-run` (No changes detected), `check --deploy` (código 0, solo W005/W021), `manage.py verificar` (`PostGIS 3.3.7 activo`, OpenStreetMap y Esri `[OK]`) y `manage.py test apps --noinput --verbosity=2` (**73/73 OK** en `818.681s` sobre `test_postgres`).
+- Mejoras propuestas: ninguna
+
+### Rediseño institucional UAGRM, modo oscuro equilibrado, roles y Layout resaltado · 2026-12-04 · Coordinador
+- Archivos: `apps/portal/static/portal/images/{uagrm-escudo-claro.png,uagrm-escudo-agua.png}`, `apps/portal/static/portal/css/{tokens.css,base.css,portal.css,ficha.css,panel.css,acceso.css}`, `apps/portal/templates/portal/{base.html,home.html,ficha.html,dashboard.html,ambiente_form.html,login.html}`, `apps/portal/static/portal/map.js`, `apps/capas/{consultas.py,views.py}`, `apps/capas/static/capas/{visor.css,visor.js}`, `apps/capas/templates/capas/{visor.html,layout.html,api_docs.html}`, `apps/portal/tests/test_publico.py`, `apps/capas/tests/test_sig.py`.
+- Cambios principales:
+  - Gradientes dinámicos azul marino oscuro ↔ guindo UAGRM (`--grad-cabecera`, `--grad-hero`, `--grad-primario`), escudo oficial adaptado (`uagrm-escudo-claro.png`) y marca de agua degradada (`uagrm-escudo-agua.png`).
+  - Modo oscuro equilibrado (jerarquía `#090e1a`..`#1c2842`, títulos `#ffffff` con alto contraste, popups Leaflet y `<dialog>` temáticos, filtro cartográfico oscuro para mapa de calles sin afectar vista Satélite, `/acceso/` sin desbordamiento horizontal).
+  - Portal global unificado con acceso directo a `API Docs` (`/api/docs/`) desde la cabecera y accesos móviles; explorador OpenAPI interactivo con filtro por etiquetas y prueba en vivo `Probar GET`.
+  - Separación estricta público vs editor/admin en `/visor/` (público anónimo solo consulta `Capas`, `Consultas` y `Tabla` en lectura, sin pestaña `Edición`, sin creación de capas/esquemas y sin exponer `encargado`, `publicado`, `grupo_id` ni `/historial/`).
+  - Plano `/visor/layout/` mejorado con perímetro predial `Universidad UAGRM` generado con PostGIS/GEOS por sede, oficinas destacadas con doble halo dorado/guindo y siglas cortas (`VR`, `DICAA`, `AE`, `ESC`, `DEDTE`, `DGP`, `DUBS`, `OV`, `TIT`, `REG`) + selector de encuadre `Todas` / `Campus`.
+- Verificación posterior al último cambio: navegador Chromium (`/` claro/oscuro/Satélite, `/api/docs/`, `/visor/`, `/visor/layout/`, `/acceso/`) sin errores de consola ni 404 de recursos estáticos; `node --check`, `manage.py check` (0 issues), `makemigrations --check --dry-run` (No changes detected), `check --deploy` (código 0, solo W005/W021), `manage.py verificar` (`PostGIS 3.3.7 activo`, OpenStreetMap y Esri `[OK]`) y `manage.py test apps --noinput --verbosity=2` (**74/74 OK** en `868.658s` sobre `test_postgres`).
+- Mejoras propuestas: ninguna

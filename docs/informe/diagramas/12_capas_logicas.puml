@@ -1,0 +1,56 @@
+@startuml
+!include ea.iuml
+skinparam linetype ortho
+mainframe pkg Paquetes en 4 capas
+package "Capa de presentación" as L1 #FBE4E4 {
+  package "Portal público\n(home, ficha, 404)" as p1 #F4C7C7 {
+}
+  package "Acceso del personal" as p2 #F4C7C7 {
+}
+  package "Panel de oficinas" as p3 #F4C7C7 {
+}
+  package "Visor SIG y Layout" as p4 #F4C7C7 {
+}
+  package "Admin Django" as p5 #F4C7C7 {
+}
+  package "Documentación API\n(OpenAPI 3.0)" as p6 #F4C7C7 {
+}
+}
+package "Capa de aplicación" as L2 #FFF6DA {
+  package "portal.views\n(publico · ficha · api\nacceso · panel)" as c1 #FBE7A8 {
+}
+  package "capas.views\n(API SIG)" as c2 #FBE7A8 {
+}
+  package "portal.forms\n(AccesoForm · AmbienteForm)" as c3 #FBE7A8 {
+}
+  package "geodatos.admin\n(GISModelAdmin)" as c4 #FBE7A8 {
+}
+}
+package "Capa de dominio y servicios" as L3 #EAF4E2 {
+  package "portal.selectors" as d1 #CFE6BF {
+}
+  package "capas.consultas\n(Select by Attributes /\nLocation, buffer)" as d2 #CFE6BF {
+}
+  package "capas.services\n(importar, exportar,\nhistorial)" as d3 #CFE6BF {
+}
+  package "geodatos.models\n(reglas RN4 y RN7)" as d4 #CFE6BF {
+}
+  package "geodatos.services\n(área, longitud, centro)" as d5 #CFE6BF {
+}
+}
+package "Capa de datos e infraestructura" as L4 #E4EEF2 {
+  package "GeoDjango ORM\npsycopg 3" as i1 #C4D9E1 {
+}
+  package "PostgreSQL + PostGIS\n(Supabase)" as i2 #C4D9E1 {
+}
+  package "GDAL / OGR\n(ogr2ogr)" as i3 #C4D9E1 {
+}
+  package "segno (QR)" as i4 #C4D9E1 {
+}
+  package "Mapas base externos" as i5 #C4D9E1 {
+}
+}
+L1 -down-> L2
+L2 -down-> L3
+L3 -down-> L4
+@enduml

@@ -1,0 +1,15 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe pkg Gestión de datos espaciales
+left to right direction
+actor "Editor de grupo\n(from Actores)" as E
+package "Gestión de datos espaciales" {
+ usecase "CU06 Editar y publicar\nuna oficina" as A
+ usecase "CU07 Gestionar capas\nvectoriales" as B
+}
+actor "Administrador SIG\n(from Actores)" as AD
+E -- A
+A -- AD
+B -- AD
+@enduml

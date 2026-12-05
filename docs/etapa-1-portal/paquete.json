@@ -199,6 +199,16 @@
       "estado": "info",
       "titulo": "Coordinación con el Grupo 16",
       "detalle": "El Grupo 16 (Vicerrectorado 1) mapea oficinas parecidas con otro esquema. No bloquea este CU; el alcance se confirma con el docente."
+    },
+    {
+      "estado": "info",
+      "titulo": "Mapas base como fuente externa (v1.1)",
+      "detalle": "A pedido del equipo, las URLs de OpenStreetMap y Esri pasan a .env para mostrarlas como fuente externa configurable. Los agentes de la Ola 1 ya las escribieron fijas en map.js, panel.js y ficha.html; Q2.2 las centraliza sin cambiar el comportamiento. Su prueba (test_mapas_base) la escribe y la pasa la misma tarea porque el cambio llegó después de la Ola 0; es un ajuste pequeño y aislado."
+    },
+    {
+      "estado": "warn",
+      "titulo": ".env.example no está en el repo",
+      "detalle": "Se eliminó del repo. Es la plantilla sin secretos que documenta las variables; Q2.2 lo vuelve a crear (solo nombres y valores no secretos, DB_PASSWORD y SECRET_KEY vacíos)."
     }
   ],
   "REGLAS": [
@@ -266,7 +276,7 @@
     {
       "n": 2,
       "titulo": "Integración",
-      "salida": "Office retirado, CSS antiguo eliminado, README al día y suite completa en verde"
+      "salida": "Office retirado, CSS antiguo eliminado, README al día y suite completa en verde; mapas base configurables en .env y documentados como fuente externa"
     }
   ],
   "CONTRATO": {
@@ -535,6 +545,10 @@
       {
         "elemento": "Datos de prueba (apps/geodatos/tests/datos.py)",
         "detalle": "crear_datos_prueba() crea: edificios M145 (MULTIPOLYGON (((-63.1906570 -17.7786697, -63.1906861 -17.7788142, -63.1903498 -17.7788697, -63.1903231 -17.7787287, -63.1906570 -17.7786697)))) y CAMPUS-RTT (MULTIPOLYGON (((-63.1904669 -17.7773348, -63.1906418 -17.7774181, -63.1905495 -17.7775973, -63.1904584 -17.7775516, -63.1904724 -17.7775279, -63.1902502 -17.7774262, -63.1903218 -17.7772863, -63.1904609 -17.7773464, -63.1904669 -17.7773348)))), ambos sede CAMPUS, grupo 5, pisos=1 y area_m2 fijada (579.9 y 706.4) porque el cálculo al guardar llega en O1.1; unidades VICE-RECTORADO, VICE-DICAA, VICE-DICAA-AE, VICE-DICAA-TIT, VICE-DICAA-REG; ambientes CAMPUS-RTT-TIT (publicado, POINT (-63.190317 -17.777439), servicios Requisitos/Apostilla/Seguimiento de títulos, horario 08:30 a 18:30), M145-AE-OF (publicado, POINT (-63.190423 -17.778731)), CAMPUS-RTT-REG (borrador, POINT (-63.190442 -17.777495)) del grupo 5 y M145-OTRO-OF (publicado, grupo 4, POINT (-63.190500 -17.778780)); todos los ambientes tipo OFICINA, sede CAMPUS y piso 0; CAMPUS-RTT-TIT y CAMPUS-RTT-REG en el edificio CAMPUS-RTT, M145-AE-OF y M145-OTRO-OF en M145; usuarios admin (superusuario), editor_vice (staff, perfil grupo 5) y editor_otro (staff, perfil grupo 4), ambos con los permisos geodatos.view_*, geodatos.change_ambiente y geodatos.publicar_ambiente asignados directamente (el grupo «Editores» lo crea crear_roles en O1.2), visitante (sin staff), inactivo (staff, is_active=False). La contraseña de prueba es la constante CLAVE_PRUEBA del módulo. Puntos de control: a 5 m de CAMPUS-RTT POINT (-63.1902273 -17.777464); a 37 m POINT (-63.1900133 -17.7776694)."
+      },
+      {
+        "elemento": "Fuentes externas (mapas base)",
+        "detalle": "Contexto global mapas_base (context processor apps.portal.context_processors.mapas_base) = settings.MAPAS_BASE. No llevan clave ni van en la base de datos; son configuración no secreta. manage.py verificar muestra cada fuente con su dominio y si responde (descarga la tesela 0/0/0 con 5 s de espera)."
       }
     ],
     "fixtures": {
@@ -1060,7 +1074,7 @@
       "Tokens (tokens.css): --color-fondo, --color-superficie, --color-superficie-2, --color-borde, --color-texto, --color-texto-suave, --color-marca, --color-marca-fuerte, --color-marca-suave, --color-acento, --color-acento-suave, --color-oro, --color-exito(-suave), --color-alerta(-suave), --color-error(-suave), --color-foco, --mapa-edificio, --mapa-edificio-borde, --radio, --radio-sm, --sombra, --fuente, --fuente-marca. Valores claro y oscuro: copiar de la maqueta (bloques :root y [data-theme=dark]).",
       "Clases compartidas (base.css): .encabezado, .marca, .nav, .btn, .btn--primario, .btn--icono, .btn--sm, .campo, .tarjeta, .pill, .pill--publicado, .pill--borrador, .pill--neutro, .alerta, .alerta--error, .icono. Cada pantalla agrega su propio CSS (portal.css, ficha.css, acceso.css, panel.css).",
       "Tema: atributo data-theme en <html> con valores light o dark; clave localStorage «ubica-tema»; botón con data-accion=\"tema\" y aria-label «Cambiar a tema oscuro» o «Cambiar a tema claro»; un script mínimo en el <head> aplica el tema antes de pintar.",
-      "Mapas base del portal: OpenStreetMap (por defecto) y Esri World Imagery («Satélite»), con su atribución. Leaflet 1.9.4 desde unpkg como hoy.",
+      "Mapas base: servicios EXTERNOS configurados en .env (no se guardan en nuestra base). Variables y valores por defecto: MAPA_BASE_CALLES_URL=https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png · MAPA_BASE_CALLES_ATRIBUCION=© OpenStreetMap · MAPA_BASE_SATELITE_URL=https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x} · MAPA_BASE_SATELITE_ATRIBUCION=Imágenes © Esri · MAPA_BASE_ZOOM_MAX=19. settings.MAPAS_BASE = {'calles': {nombre:'Mapa', url, atribucion, zoom_max}, 'satelite': {nombre:'Satélite', url, atribucion, zoom_max}}. base.html lo publica con json_script id=\"mapas-base\" y todo JavaScript lo lee de ahí. Ninguna URL de teselas escrita en el código. En la Ola 1 se aceptan URLs fijas (OpenStreetMap y Esri World Imagery, Leaflet 1.9.4 desde unpkg); Q2.2 las mueve a .env.",
       "La URL /?ambiente=<codigo> selecciona la oficina, abre su ventana y centra el mapa.",
       "Fechas en la interfaz dd/mm/aaaa; en JSON, ISO (aaaa-mm-dd). Horario como texto libre.",
       "La URL del QR es absoluta (request.build_absolute_uri) y apunta a la ficha."
@@ -2207,7 +2221,72 @@
       "accion": "modificar",
       "agente": "A1",
       "ola": 2,
-      "nota": "Agregar: importar_gpkg, crear_roles, rutas del portal, panel y admin, y cómo cambiar el tema."
+      "nota": "Agregar: importar_gpkg, crear_roles, rutas del portal, panel y admin, y cómo cambiar el tema. Incluir la sección «Fuentes externas»: los mapas base (OpenStreetMap y Esri World Imagery) se configuran con las variables MAPA_BASE_* de .env y no requieren clave."
+    },
+    {
+      "path": "UbicaUAGRM/config/settings/base.py",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 2,
+      "nota": "Agregar MAPAS_BASE leyendo las 5 variables MAPA_BASE_* con env(..., default=...) exactamente como CONTRATO.otros; y 'apps.portal.context_processors.mapas_base' en TEMPLATES[0]['OPTIONS']['context_processors']."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/context_processors.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 2,
+      "ancla": "UbicaUAGRM/apps/portal/urls.py",
+      "nota": "def mapas_base(request): return {'mapas_base': settings.MAPAS_BASE}. Del ancla solo el estilo de imports y docstring."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/base.html",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 2,
+      "nota": "Antes de extra_scripts: {{ mapas_base|json_script:\"mapas-base\" }}."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/map.js",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 2,
+      "nota": "Reemplaza las URLs y atribuciones fijas por JSON.parse(document.getElementById('mapas-base').textContent); los botones Mapa/Satélite usan nombre de cada entrada."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/static/portal/js/panel.js",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 2,
+      "nota": "Igual que map.js: usa mapas_base.calles."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/templates/portal/ficha.html",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 2,
+      "nota": "El minimapa usa mapas_base.calles en vez de la URL fija."
+    },
+    {
+      "path": "UbicaUAGRM/.env.example",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 2,
+      "ancla": "UbicaUAGRM/config/env.py",
+      "nota": "Plantilla sin secretos con todas las variables que lee config/env.py y settings: SECRET_KEY= (vacío), DEBUG, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD= (vacío), DB_SSLMODE, comentario del Session pooler con <REGION> y <PROJECT_REF> como marcadores, y la sección «# Mapas base (servicios externos, sin clave)» con las 5 MAPA_BASE_* y sus valores por defecto."
+    },
+    {
+      "path": "UbicaUAGRM/apps/core/management/commands/verificar.py",
+      "accion": "modificar",
+      "agente": "A2",
+      "ola": 2,
+      "nota": "Nuevo paso 5 «Mapas base (servicios externos)»: por cada entrada de settings.MAPAS_BASE muestra nombre y dominio (urlparse) y pide la tesela {z}=0,{x}=0,{y}=0,{s}=a con urllib (timeout 5 s, User-Agent UbicaUAGRM); OK si responde 200, si no lo marca con falla y la ayuda «Revisa la conexión a internet o la variable MAPA_BASE_* en .env»."
+    },
+    {
+      "path": "UbicaUAGRM/apps/portal/tests/test_mapas_base.py",
+      "accion": "crear",
+      "agente": "A2",
+      "ola": 2,
+      "nota": "Imita la estructura de apps/portal/tests/test_publico.py (la creó W0.3): TestCase con crear_datos_prueba() y self.client."
     }
   ],
   "PRUEBAS": [
@@ -2347,6 +2426,17 @@
         "POST editar con lat/lon del punto a 37 m → 200 con «37 m del edificio CAMPUS-RTT» y sin cambios en la base (F5a)",
         "POST editar con piso 1 → 200 con «usa un valor entre 0 y 0» (F5b)",
         "admin ve los 4 ambientes y el subtítulo «Todos los grupos»"
+      ]
+    },
+    {
+      "archivo": "UbicaUAGRM/apps/portal/tests/test_mapas_base.py",
+      "escribe": "Q2.2",
+      "pasa": "Q2.2",
+      "casos": [
+        "GET / contiene <script id=\"mapas-base\" type=\"application/json\"> con tile.openstreetmap.org y arcgisonline.com (valores por defecto)",
+        "Con override_settings(MAPAS_BASE={'calles': {'nombre':'Mapa','url':'https://tiles.ejemplo/{z}/{x}/{y}.png','atribucion':'Ejemplo','zoom_max':18}, 'satelite': …}) GET / muestra tiles.ejemplo y no openstreetmap",
+        "La ficha /oficina/CAMPUS-RTT-TIT/ también incluye mapas-base",
+        "Ningún archivo de apps/portal/static ni apps/portal/templates contiene «tile.openstreetmap.org» ni «arcgisonline.com» (las URLs viven solo en settings)"
       ]
     }
   ],
@@ -2838,6 +2928,52 @@
         ".venv\\Scripts\\python.exe manage.py check",
         ".venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run",
         ".venv\\Scripts\\python.exe manage.py test apps"
+      ]
+    },
+    {
+      "id": "Q2.2",
+      "agente": "A2",
+      "ola": 2,
+      "modelo": "ligero",
+      "titulo": "Mapas base configurables en .env (fuente externa)",
+      "depende": [
+        "W1.2",
+        "W1.3",
+        "W1.5"
+      ],
+      "archivos": [
+        "UbicaUAGRM/config/settings/base.py",
+        "UbicaUAGRM/apps/portal/context_processors.py",
+        "UbicaUAGRM/apps/portal/templates/portal/base.html",
+        "UbicaUAGRM/apps/portal/static/portal/map.js",
+        "UbicaUAGRM/apps/portal/static/portal/js/panel.js",
+        "UbicaUAGRM/apps/portal/templates/portal/ficha.html",
+        "UbicaUAGRM/.env.example",
+        "UbicaUAGRM/apps/core/management/commands/verificar.py",
+        "UbicaUAGRM/apps/portal/tests/test_mapas_base.py"
+      ],
+      "pantallas": [],
+      "endpoints": [
+        "E1",
+        "E5",
+        "E11"
+      ],
+      "pasos": [
+        "Agrega MAPAS_BASE en settings/base.py con las 5 variables MAPA_BASE_* y sus valores por defecto, y registra el context processor.",
+        "Crea apps/portal/context_processors.py y publica mapas_base en base.html con json_script id=\"mapas-base\".",
+        "Cambia map.js, panel.js y ficha.html para leer las capas base desde #mapas-base; no debe quedar ninguna URL de teselas en static ni templates.",
+        "Crea .env.example con todas las variables (secretos vacíos) y la sección de mapas base.",
+        "Agrega a verificar el paso «Mapas base (servicios externos)» que muestra el dominio de cada fuente y si responde.",
+        "Escribe test_mapas_base.py y déjalo en verde junto con test_publico y test_ficha."
+      ],
+      "aceptacion": [
+        "test_mapas_base, test_publico y test_ficha pasan",
+        "Cambiar MAPA_BASE_CALLES_URL en .env cambia el mapa sin tocar código",
+        "manage.py verificar lista OpenStreetMap y Esri como fuentes externas"
+      ],
+      "comandos": [
+        ".venv\\Scripts\\python.exe manage.py check",
+        ".venv\\Scripts\\python.exe manage.py test apps.portal.tests.test_mapas_base apps.portal.tests.test_publico apps.portal.tests.test_ficha"
       ]
     }
   ],

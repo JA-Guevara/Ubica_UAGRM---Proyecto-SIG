@@ -1,0 +1,15 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe pkg Portal público
+left to right direction
+package "Portal público" as P {
+  label "(from Identificación de paquetes)" as lbl
+}
+usecase "CU01 Buscar oficina por\nnombre, sigla o trámite\n(from Casos de uso)" as A
+usecase "CU02 Consultar ficha de la\noficina y su código QR\n(from Casos de uso)" as B
+usecase "CU03 Encontrar oficinas\ncercanas o en un radio\n(from Casos de uso)" as C
+P ..> A
+P ..> B
+P ..> C
+@enduml

@@ -1,0 +1,36 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe uc Modelo general de casos de uso
+left to right direction
+actor "Visitante\n(from Actores)" as V
+rectangle "UbicaUAGRM · Oficinas del Vicerrectorado (2)" #FFFFFF {
+  usecase "CU01 Buscar oficina por\nnombre, sigla o trámite" as CU01
+  usecase "CU02 Consultar ficha de la\noficina y su código QR" as CU02
+  usecase "CU03 Encontrar oficinas\ncercanas o en un radio" as CU03
+  usecase "CU08 Generar plano digital,\ntabla de infraestructura y exportar" as CU08
+  usecase "CU04 Realizar consultas\nespaciales y por atributos" as CU04
+  usecase "CU06 Editar y publicar\nuna oficina" as CU06
+  usecase "CU05 Iniciar sesión\ndel personal" as CU05
+  usecase "CU07 Gestionar capas\nvectoriales" as CU07
+}
+actor "Editor de grupo\n(from Actores)" as E
+actor "Administrador SIG\n(from Actores)" as A
+actor "Mapas base externos\n(OpenStreetMap / Esri)\n(from Actores)" as X
+V -- CU01
+V -- CU02
+V -- CU03
+V -- CU04
+V -- CU08
+CU04 -- E
+CU05 -- E
+CU06 -- E
+CU05 -- A
+CU06 -- A
+CU07 -- A
+CU08 -- A
+CU01 -- X
+CU03 -- X
+CU06 ..> CU05 : <<include>>
+CU07 ..> CU05 : <<include>>
+@enduml

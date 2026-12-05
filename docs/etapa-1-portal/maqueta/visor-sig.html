@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UbicaUAGRM · Visor de oficinas (maqueta)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* ===== tokens.css (los mismos de la etapa 1) + colores por unidad ===== */
+:root{
+  --color-fondo:#f4f6fa; --color-superficie:#ffffff; --color-superficie-2:#eef1f6; --color-borde:#dde2ea;
+  --color-texto:#17223a; --color-texto-suave:#5b6479; --color-marca:#143560; --color-marca-fuerte:#0b1c38;
+  --color-marca-suave:#e3eaf5; --color-acento:#78213f; --color-acento-suave:#f5e6ec; --color-oro:#c9a24f;
+  --color-exito:#1f7a4d; --color-exito-suave:#e2f3ea; --color-alerta:#9a6a12; --color-alerta-suave:#fbf0d9;
+  --color-error:#b42318; --color-error-suave:#fdecea; --color-foco:#2f6fde;
+  --mapa-edificio:rgba(20,53,96,.14); --mapa-edificio-borde:#143560; --mapa-sel:#78213f;
+  --u-vice:#143560; --u-dicaa:#7c3aed; --u-ov:#15803d; --u-dedte:#0e7490;
+  --u-dubs:#c2410c; --u-dgp:#a16207; --u-dicit:#be185d; --u-deis:#2563eb; --u-otro:#64748b;
+  --radio:10px; --radio-sm:6px; --sombra:0 1px 2px rgba(16,24,40,.06),0 4px 12px rgba(16,24,40,.08);
+  --sombra-flotante:0 2px 4px rgba(16,24,40,.08),0 10px 28px rgba(16,24,40,.14);
+  --fuente:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif; --fuente-marca:Georgia,"Times New Roman",serif;
+}
+[data-theme=dark]{
+  --color-fondo:#0b1220; --color-superficie:#121b2e; --color-superficie-2:#18233a; --color-borde:#26324b;
+  --color-texto:#e6ebf4; --color-texto-suave:#a1abc0; --color-marca:#8fb3ff; --color-marca-fuerte:#dbe6ff;
+  --color-marca-suave:#1b2a4a; --color-acento:#e5869f; --color-acento-suave:#3a1a27; --color-oro:#e0c27a;
+  --color-exito:#5fd39b; --color-exito-suave:#123527; --color-alerta:#f0c060; --color-alerta-suave:#3a2d10;
+  --color-error:#ff8a7a; --color-error-suave:#3d1612; --color-foco:#8fb3ff;
+  --mapa-edificio:rgba(143,179,255,.16); --mapa-edificio-borde:#8fb3ff; --mapa-sel:#e5869f;
+  --u-vice:#8fb3ff; --u-dicaa:#b79cff; --u-ov:#5fd39b; --u-dedte:#4fd1e0;
+  --u-dubs:#ff9a62; --u-dgp:#e8c15a; --u-dicit:#f472b6; --u-deis:#7aa7ff; --u-otro:#94a3b8;
+  --sombra:0 1px 2px rgba(0,0,0,.4),0 6px 16px rgba(0,0,0,.35);
+  --sombra-flotante:0 2px 6px rgba(0,0,0,.45),0 12px 30px rgba(0,0,0,.45);
+}
+/* ===== base ===== */
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font:14px/1.45 var(--fuente);color:var(--color-texto);background:var(--color-fondo);display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--color-foco);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ===== encabezado ===== */
+.encabezado{height:60px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;background:var(--color-superficie);border-bottom:1px solid var(--color-borde);z-index:1000}
+.marca{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+.marca img{width:34px;height:34px}
+.marca b{display:block;font:700 18px/1.1 var(--fuente-marca);color:var(--color-marca)}
+.marca small{display:block;font-size:11.5px;color:var(--color-texto-suave)}
+.nav{margin-left:auto;display:flex;align-items:center;gap:6px}
+.nav a{color:var(--color-texto-suave);text-decoration:none;padding:7px 12px;border-radius:var(--radio-sm);font-weight:600}
+.nav a[aria-current]{color:var(--color-marca);background:var(--color-marca-suave)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--color-borde);background:var(--color-superficie);border-radius:var(--radio-sm);padding:8px 14px;font-weight:600;text-decoration:none;color:var(--color-texto)}
+.btn:hover{background:var(--color-superficie-2)}
+.btn--primario{background:var(--color-marca);border-color:var(--color-marca);color:#fff}
+.btn--primario:hover{background:var(--color-marca-fuerte)}
+[data-theme=dark] .btn--primario{color:#0b1220}
+.btn--icono{padding:8px;width:38px;height:38px}
+.btn--sm{padding:6px 10px;font-size:13px}
+.btn--bloque{width:100%}
+.nav .btn--primario{color:#fff}
+[data-theme=dark] .nav .btn--primario{color:#0b1220}
+
+/* ===== distribución ===== */
+.app{flex:1;display:flex;min-height:0}
+.lateral{width:420px;flex:none;display:flex;flex-direction:column;background:var(--color-superficie);border-right:1px solid var(--color-borde);z-index:500}
+.mapa-caja{flex:1;position:relative}
+#mapa{position:absolute;inset:0;background:var(--color-superficie-2)}
+
+/* ===== pestañas del lateral ===== */
+.pestanas{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:12px 16px 0;border-bottom:1px solid var(--color-borde)}
+.pestanas button{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 6px 12px;border:0;background:none;color:var(--color-texto-suave);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.pestanas button[aria-selected=true]{color:var(--color-marca);border-bottom-color:var(--color-acento)}
+.panel{display:none;flex:1;min-height:0;flex-direction:column}
+.panel.activo{display:flex}
+.panel-cab{padding:16px 16px 10px}
+.panel-cab h1{font:700 22px/1.2 var(--fuente-marca);margin:0 0 4px;color:var(--color-texto)}
+.panel-cab p{margin:0;color:var(--color-texto-suave);font-size:13px}
+.desplaza{flex:1;overflow-y:auto;min-height:0}
+
+/* buscador y filtros */
+.buscador{position:relative;margin-top:12px}
+.buscador svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-texto-suave)}
+.buscador input{width:100%;height:44px;border:1px solid var(--color-borde);border-radius:var(--radio);padding:0 38px 0 40px;background:var(--color-superficie-2)}
+.buscador input:focus{outline:2px solid var(--color-foco);outline-offset:0;background:var(--color-superficie)}
+.buscador .limpiar{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--color-texto-suave);padding:6px;display:none}
+.filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.campo-sel{height:38px;border:1px solid var(--color-borde);border-radius:var(--radio-sm);padding:0 10px;background:var(--color-superficie)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1px solid var(--color-borde);background:var(--color-superficie);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;color:var(--color-texto-suave)}
+.chip span{opacity:.7;font-weight:500}
+.chip.activo{background:var(--color-marca);border-color:var(--color-marca);color:#fff}
+[data-theme=dark] .chip.activo{color:#0b1220}
+.conteo{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;font-size:12.5px;color:var(--color-texto-suave);border-top:1px solid var(--color-borde);border-bottom:1px solid var(--color-borde);background:var(--color-superficie-2)}
+
+/* resultados */
+.lista{list-style:none;margin:0;padding:6px 8px}
+.res{display:flex;gap:12px;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:var(--radio);padding:11px 10px}
+.res:hover{background:var(--color-superficie-2)}
+.res[aria-current=true]{background:var(--color-acento-suave);border-color:var(--color-acento)}
+.punto{width:12px;height:12px;border-radius:50%;flex:none;margin-top:5px;box-shadow:0 0 0 3px var(--color-superficie)}
+.res b{display:block;font-size:14.5px;line-height:1.3}
+.res .sub{display:block;font-size:12.5px;color:var(--color-texto-suave);margin-top:2px}
+.res .meta{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--color-texto-suave);margin-top:5px}
+.res .meta span{display:inline-flex;align-items:center;gap:4px}
+.res .meta svg{width:13px;height:13px}
+.res .flecha{margin-left:auto;color:var(--color-texto-suave);align-self:center}
+.vacio{padding:36px 24px;text-align:center;color:var(--color-texto-suave)}
+.vacio svg{width:34px;height:34px;color:var(--color-borde);margin-bottom:8px}
+
+/* ficha en el lateral */
+.ficha{border-top:1px solid var(--color-borde);background:var(--color-superficie);padding:16px;display:none;box-shadow:0 -8px 20px rgba(16,24,40,.06)}
+.ficha.abierta{display:block}
+.ficha-cab{display:flex;gap:10px;align-items:flex-start}
+.ficha-cab h2{font:700 18px/1.25 var(--fuente-marca);margin:0}
+.ficha-cab small{color:var(--color-texto-suave)}
+.ficha-cab .btn{margin-left:auto}
+.datos{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;margin:12px 0;font-size:13px}
+.datos dt{color:var(--color-texto-suave);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+.datos dd{margin:0}
+.etiquetas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.etq{background:var(--color-marca-suave);color:var(--color-marca);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.acciones{display:flex;gap:8px}
+.acciones .btn{flex:1}
+
+/* análisis */
+.herr{margin:12px 16px 0;border:1px solid var(--color-borde);border-radius:var(--radio);padding:14px;background:var(--color-superficie)}
+.herr.activa{border-color:var(--color-marca);box-shadow:0 0 0 3px var(--color-marca-suave)}
+.herr h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14.5px}
+.herr h3 .num{width:22px;height:22px;border-radius:6px;background:var(--color-marca-suave);color:var(--color-marca);display:grid;place-items:center;font-size:12px}
+.herr p{margin:0 0 10px;font-size:12.5px;color:var(--color-texto-suave)}
+.segmento{display:flex;border:1px solid var(--color-borde);border-radius:var(--radio-sm);overflow:hidden;margin-bottom:10px}
+.segmento button{flex:1;border:0;background:var(--color-superficie);padding:7px 0;font-size:12.5px;font-weight:600;color:var(--color-texto-suave);border-right:1px solid var(--color-borde)}
+.segmento button:last-child{border-right:0}
+.segmento button[aria-pressed=true]{background:var(--color-marca);color:#fff}
+[data-theme=dark] .segmento button[aria-pressed=true]{color:#0b1220}
+.fila-btn{display:flex;gap:8px}
+.fila-btn .btn{flex:1}
+.resultado{margin:4px 16px 0;border:1px solid var(--color-borde);border-radius:var(--radio);background:var(--color-superficie-2);padding:14px;display:none}
+.resultado.visible{display:block}
+.resultado h4{margin:0 0 2px;font-size:14px}
+.resultado .nota{font-size:12.5px;color:var(--color-texto-suave);margin:0 0 10px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.kpi{background:var(--color-superficie);border:1px solid var(--color-borde);border-radius:var(--radio-sm);padding:8px 10px}
+.kpi b{display:block;font-size:16px}
+.kpi span{font-size:11.5px;color:var(--color-texto-suave)}
+.mini{list-style:none;margin:0;padding:0}
+.mini li{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--color-borde);font-size:13px}
+.mini li:first-child{border-top:0}
+.mini button{border:0;background:none;padding:0;text-align:left;font-weight:600;color:var(--color-texto)}
+.mini button:hover{color:var(--color-marca);text-decoration:underline}
+.mini .der{margin-left:auto;color:var(--color-texto-suave);font-variant-numeric:tabular-nums;font-size:12.5px}
+
+/* tabla */
+.tabla-barra{display:flex;gap:8px;align-items:center;padding:12px 16px}
+.tabla-barra .segmento{margin:0;flex:none;width:180px}
+.tabla-barra input{flex:1;height:34px;border:1px solid var(--color-borde);border-radius:var(--radio-sm);padding:0 10px;background:var(--color-superficie-2)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{position:sticky;top:0;background:var(--color-superficie-2);text-align:left;padding:9px 10px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--color-texto-suave);border-bottom:1px solid var(--color-borde);cursor:pointer;white-space:nowrap}
+th[aria-sort] ::after{content:""}
+th .ord{opacity:.5;margin-left:2px}
+td{padding:9px 10px;border-bottom:1px solid var(--color-borde);vertical-align:top}
+tr.fila{cursor:pointer}
+tr.fila:hover td{background:var(--color-superficie-2)}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td code{font-size:11.5px;color:var(--color-texto-suave)}
+tfoot td{font-weight:700;background:var(--color-superficie-2);position:sticky;bottom:0}
+.tabla-pie{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-top:1px solid var(--color-borde);font-size:12.5px;color:var(--color-texto-suave)}
+
+/* ===== controles flotantes del mapa ===== */
+.flota{position:absolute;z-index:600;background:var(--color-superficie);border:1px solid var(--color-borde);border-radius:var(--radio);box-shadow:var(--sombra-flotante)}
+.base{top:14px;left:14px;display:flex;padding:3px;gap:2px}
+.base button{border:0;background:none;padding:7px 14px;border-radius:7px;font-weight:600;font-size:13px;color:var(--color-texto-suave)}
+.base button[aria-pressed=true]{background:var(--color-marca);color:#fff}
+[data-theme=dark] .base button[aria-pressed=true]{color:#0b1220}
+.herramientas{top:14px;right:14px;display:flex;flex-direction:column;padding:4px;gap:2px}
+.herramientas button{width:38px;height:38px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--color-texto)}
+.herramientas button:hover{background:var(--color-superficie-2)}
+.herramientas hr{border:0;border-top:1px solid var(--color-borde);margin:2px 4px}
+.resumen{top:14px;left:50%;transform:translateX(-50%);display:flex;gap:14px;padding:8px 14px;font-size:12.5px;color:var(--color-texto-suave);white-space:nowrap}
+.resumen b{color:var(--color-texto)}
+.capas{right:14px;bottom:30px;width:256px;padding:10px 12px}
+.capas h3{display:flex;align-items:center;justify-content:space-between;margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--color-texto-suave)}
+.capas h3 button{border:0;background:none;color:var(--color-texto-suave);padding:2px}
+.capas .cuerpo{margin-top:8px}
+.capas.cerrada .cuerpo{display:none}
+.capa{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:12.5px}
+.capa input{accent-color:var(--color-marca);width:15px;height:15px;margin:0}
+.capa .muestra{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.capa .muestra.poli{border-radius:3px;background:var(--mapa-edificio);border:2px solid var(--mapa-edificio-borde);box-shadow:none}
+.capa .n{margin-left:auto;font-size:12px;color:var(--color-texto-suave);font-variant-numeric:tabular-nums}
+.capas .sep{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--color-texto-suave);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--color-borde)}
+.coords{left:14px;bottom:30px;padding:6px 12px;font:12px/1.3 ui-monospace,Consolas,monospace;color:var(--color-texto-suave)}
+.aviso-modo{top:68px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:8px 8px 8px 14px;background:var(--color-marca);color:#fff;border-color:var(--color-marca);font-weight:600;font-size:13px}
+[data-theme=dark] .aviso-modo{color:#0b1220}
+.aviso-modo.visible{display:flex}
+.aviso-modo button{border:0;background:rgba(255,255,255,.18);color:inherit;border-radius:6px;padding:5px 10px;font-weight:600}
+.mapa-caja.eligiendo #mapa{cursor:crosshair}
+
+/* ===== Leaflet con el tema ===== */
+.leaflet-container{font:inherit;background:var(--color-superficie-2)}
+[data-theme=dark] .leaflet-tile-pane{filter:brightness(.72) contrast(1.1) saturate(.75)}
+[data-theme=dark] .base-sat .leaflet-tile-pane{filter:none}
+.leaflet-popup-content-wrapper{background:var(--color-superficie);color:var(--color-texto);border-radius:var(--radio);box-shadow:var(--sombra-flotante)}
+.leaflet-popup-tip{background:var(--color-superficie)}
+.leaflet-popup-content{margin:14px 16px;width:280px!important}
+.leaflet-container a.leaflet-popup-close-button{color:var(--color-texto-suave);top:6px;right:6px}
+.leaflet-control-attribution{background:rgba(255,255,255,.8)!important;font-size:10.5px}
+[data-theme=dark] .leaflet-control-attribution{background:rgba(18,27,46,.85)!important;color:var(--color-texto-suave)}
+[data-theme=dark] .leaflet-control-attribution a{color:var(--color-marca)}
+.leaflet-control-scale{margin-left:14px!important;margin-bottom:62px!important}
+.leaflet-control-scale-line{background:var(--color-superficie);border-color:var(--color-texto-suave);color:var(--color-texto)}
+.pop .tipo{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.pop h3{font:700 16px/1.25 var(--fuente-marca);margin:4px 0 2px}
+.pop .sub{color:var(--color-texto-suave);font-size:12.5px;margin:0 0 10px}
+.pop .datos{grid-template-columns:70px 1fr;margin:8px 0 10px;font-size:12.5px}
+.pop .btn{width:100%}
+.leaflet-container .pop a.btn--primario{color:#fff}
+[data-theme=dark] .leaflet-container .pop a.btn--primario{color:#0b1220}
+.marcador{width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .15s}
+.marcador.sel{transform:scale(1.35);box-shadow:0 0 0 5px color-mix(in srgb,var(--mapa-sel) 35%,transparent),0 1px 4px rgba(0,0,0,.35)}
+[data-theme=dark] .marcador{border-color:#0b1220}
+.yo{width:16px;height:16px;border-radius:50%;background:var(--color-foco);border:3px solid #fff;box-shadow:0 0 0 7px color-mix(in srgb,var(--color-foco) 25%,transparent)}
+.etiqueta-dist{background:var(--color-superficie);color:var(--color-texto);border:1px solid var(--color-borde);border-radius:999px;padding:3px 10px;font-weight:700;font-size:12px;box-shadow:var(--sombra);white-space:nowrap}
+
+/* ===== móvil ===== */
+@media (max-width:820px){
+  .encabezado{padding:0 12px}
+  .marca small,.nav a:not(.btn){display:none}
+  .nav .btn--primario span{display:none}
+  .app{flex-direction:column-reverse}
+  .lateral{width:auto;height:48vh;border-right:0;border-top:1px solid var(--color-borde);border-radius:16px 16px 0 0;margin-top:-14px;box-shadow:0 -8px 24px rgba(16,24,40,.12)}
+  .lateral::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--color-borde);margin:8px auto 0}
+  .pestanas{padding-top:4px}
+  .panel-cab h1{font-size:19px}
+  .resumen,.coords,.leaflet-control-scale{display:none}
+  .capas{width:auto;left:14px;right:auto;bottom:24px;max-width:calc(100% - 28px)}
+  .capas.cerrada{padding:8px 12px}
+  .tabla-barra{flex-wrap:wrap}.tabla-barra .segmento{width:100%}
+}
+</style>
+</head>
+<body>
+
+<header class="encabezado">
+  <a class="marca" href="#">
+    <img src="data:image/png;base64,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" alt="">
+    <span><b>UbicaUAGRM</b><small>Universidad Autónoma Gabriel René Moreno</small></span>
+  </a>
+  <nav class="nav" aria-label="Principal">
+    <a href="#" aria-current="page">Mapa</a>
+    <a href="#">Oficinas</a>
+    <button class="btn btn--icono" data-accion="tema" aria-label="Cambiar a tema oscuro" title="Cambiar tema">
+      <svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <a class="btn btn--primario" href="#"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Acceso del personal</span></a>
+  </nav>
+</header>
+
+<div class="app">
+  <aside class="lateral">
+    <div class="pestanas" role="tablist">
+      <button role="tab" aria-selected="true" data-panel="p-buscar"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Buscar</button>
+      <button role="tab" aria-selected="false" data-panel="p-analisis"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>Análisis</button>
+      <button role="tab" aria-selected="false" data-panel="p-tabla"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>Tabla</button>
+    </div>
+
+    <!-- ========== BUSCAR ========== -->
+    <section class="panel activo" id="p-buscar">
+      <div class="panel-cab">
+        <h1>¿Qué oficina buscas?</h1>
+        <p>Oficinas del Vicerrectorado en los predios de la UAGRM.</p>
+        <div class="buscador">
+          <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <label class="sr" for="q">Buscar</label>
+          <input id="q" type="search" autocomplete="off" placeholder="Busca por oficina, sigla o trámite (p. ej. títulos, becas)">
+          <button class="limpiar" id="q-limpiar" aria-label="Limpiar búsqueda"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="filtros">
+          <select class="campo-sel" id="f-unidad" aria-label="Filtrar por unidad"><option value="">Todas las unidades</option></select>
+          <select class="campo-sel" id="f-edificio" aria-label="Filtrar por edificio"><option value="">Todos los edificios</option></select>
+        </div>
+        <div class="chips" id="chips-sede"></div>
+      </div>
+      <div class="conteo"><span id="conteo">—</span><span>Ordenadas por nombre</span></div>
+      <div class="desplaza"><ul class="lista" id="lista"></ul></div>
+      <div class="ficha" id="ficha"></div>
+    </section>
+
+    <!-- ========== ANÁLISIS ========== -->
+    <section class="panel" id="p-analisis">
+      <div class="panel-cab">
+        <h1>Análisis espacial</h1>
+        <p>Consultas sobre las capas de edificios y oficinas. Las distancias y áreas están en metros (WGS84).</p>
+      </div>
+      <div class="desplaza">
+        <div class="resultado" id="a-resultado"></div>
+        <div class="herr" id="h-edificio">
+          <h3><span class="num">1</span>Oficinas dentro de un edificio</h3>
+          <p>Elige un edificio o haz clic sobre él en el mapa.</p>
+          <select class="campo-sel" id="a-edificio" style="width:100%"><option value="">Selecciona un edificio…</option></select>
+        </div>
+        <div class="herr" id="h-radio">
+          <h3><span class="num">2</span>Oficinas en un radio</h3>
+          <p>Dibuja un área de influencia (buffer) y lista las oficinas que quedan dentro.</p>
+          <div class="segmento" id="radios">
+            <button aria-pressed="false" data-m="100">100 m</button><button aria-pressed="true" data-m="300">300 m</button><button aria-pressed="false" data-m="500">500 m</button><button aria-pressed="false" data-m="1000">1 km</button><button aria-pressed="false" data-m="2000">2 km</button>
+          </div>
+          <div class="fila-btn">
+            <button class="btn btn--primario btn--sm" data-elegir="radio"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Elegir en el mapa</button>
+            <button class="btn btn--sm" data-ubicacion="radio">Usar mi ubicación</button>
+          </div>
+        </div>
+        <div class="herr" id="h-cercana">
+          <h3><span class="num">3</span>Oficina más cercana</h3>
+          <p>Marca un punto y te mostramos la oficina más próxima en línea recta.</p>
+          <div class="fila-btn">
+            <button class="btn btn--primario btn--sm" data-elegir="cercana"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Elegir en el mapa</button>
+            <button class="btn btn--sm" data-ubicacion="cercana">Usar mi ubicación</button>
+          </div>
+        </div>
+        <div style="padding:0 16px 16px"><button class="btn btn--bloque btn--sm" id="a-limpiar"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>Limpiar análisis</button></div>
+      </div>
+    </section>
+
+    <!-- ========== TABLA ========== -->
+    <section class="panel" id="p-tabla">
+      <div class="tabla-barra">
+        <div class="segmento" id="t-modo"><button aria-pressed="true" data-modo="oficinas">Oficinas</button><button aria-pressed="false" data-modo="edificios">Edificios</button></div>
+        <input id="t-filtro" type="search" placeholder="Filtrar la tabla…" aria-label="Filtrar la tabla">
+      </div>
+      <div class="desplaza"><table><thead id="t-cab"></thead><tbody id="t-cuerpo"></tbody><tfoot id="t-pie"></tfoot></table></div>
+      <div class="tabla-pie"><span id="t-conteo"></span><button class="btn btn--sm" id="t-csv"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Descargar CSV</button></div>
+    </section>
+  </aside>
+
+  <div class="mapa-caja" id="mapa-caja">
+    <div id="mapa" role="region" aria-label="Mapa de oficinas del Vicerrectorado"></div>
+
+    <div class="flota base" role="group" aria-label="Mapa base">
+      <button aria-pressed="true" data-base="osm">Mapa</button><button aria-pressed="false" data-base="sat">Satélite</button>
+    </div>
+    <div class="flota resumen" id="resumen"></div>
+    <div class="flota herramientas">
+      <button id="b-mas" aria-label="Acercar" title="Acercar"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="b-menos" aria-label="Alejar" title="Alejar"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <hr>
+      <button id="b-todo" aria-label="Ver todas las oficinas" title="Ver todo"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="b-cerca" aria-label="Cerca de mí" title="Cerca de mí"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    </div>
+    <div class="flota aviso-modo" id="aviso-modo"><span id="aviso-texto">Haz clic en el mapa</span><button id="aviso-cancelar">Cancelar</button></div>
+    <div class="flota capas" id="capas">
+      <h3>Capas y leyenda <button id="capas-plegar" aria-label="Plegar leyenda" aria-expanded="true"><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+      <div class="cuerpo" id="capas-cuerpo"></div>
+    </div>
+    <div class="flota coords" id="coords">Lat —  ·  Lon —</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+<script>
+/* Datos de la capa 5 (exportados de QGIS, WGS84). En el sistema real llegan de la API: /api/mapa/ambientes/ y /api/mapa/edificios/ */
+const DATOS = {"oficinas":{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"codigo":"VCR-001","nombre":"Vicerrectorado","alias":null,"tipo":"OFICINA","unidad":"VICE-RECTORADO","edificio":"MDV-001","piso":0,"referencia":null,"horario":"08:00 a 18:00","servicios":null,"descripcion":"Instancia académica que articula la gestión y proyección académica, la investigación científica y la extensión universitaria.","verificado_en":"2026-11-30","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.191473,-17.7783144]}},{"type":"Feature","properties":{"codigo":"VCR-002","nombre":"Direccion de Calidad Academica y Acreditacion","alias":"DICAA","tipo":"OFICINA","unidad":"VICE-DICAA","edificio":"MDV-001","piso":0,"referencia":null,"horario":"08:30 a 15:30","servicios":null,"descripcion":"Compromiso institucional con el aseguramiento de la calidad y el mejoramiento continuo de los programas académicos de la UAGRM.","verificado_en":"2026-12-02","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1914803,-17.7781352]}},{"type":"Feature","properties":{"codigo":"VCR-003","nombre":"Dpto. Escalafon Docente","alias":"Escalafon docente","tipo":"OFICINA","unidad":"VICE-DICAA-ESC","edificio":"MDV-003","piso":0,"referencia":null,"horario":"08:30 a 15:30","servicios":null,"descripcion":"Asegurar el registro ordenado y sistemático permanente y centralizado de toda la información académica, profesional y documentos del profesor universitario.","verificado_en":"2026-12-02","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1916727,-17.7776605]}},{"type":"Feature","properties":{"codigo":"VCR-004","nombre":"Dpto. de Orientacion Vocacional","alias":"Orientación vocacional","tipo":"OFICINA","unidad":"VICE-OV","edificio":"MDV-006","piso":0,"referencia":null,"horario":"08:00 a 18:00","servicios":"Test Psicotecnico","descripcion":"Bienvenida/o al Departamento de Orientación Vocacional que te ayudará en el proceso de asesoría personalizada en la elección de carrera profesional, capacitando y optimizando tu rendimiento en la universidad.","verificado_en":"2026-12-02","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1906631,-17.7768818]}},{"type":"Feature","properties":{"codigo":"VCR-005","nombre":"Dpto. de Educación a Distancia y Tecnología Educativa","alias":"DEDTE","tipo":"OFICINA","unidad":"VICE-DEDTE","edificio":"MDV-005","piso":0,"referencia":null,"horario":"08:30 a 15:30","servicios":"soporte DEDTE","descripcion":"Trabajamos para fortalecer la educación a distancia y promover el uso innovador de las tecnologías educativas, contribuyendo a la calidad de los procesos de enseñanza y aprendizaje.","verificado_en":"2026-12-02","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1906528,-17.7790584]}},{"type":"Feature","properties":{"codigo":"VCR-006","nombre":"Dpto. de Admision Estudiantil","alias":"Admisión estudiantil","tipo":"OFICINA","unidad":"VICE-DICAA-AE","edificio":"MDV-004","piso":0,"referencia":null,"horario":"08:30 a 18:00","servicios":"Inscripción PSA/CUP","descripcion":"Desarrolla procesos de admisión de nuevos estudiantes mediante una dirección y gestión estratégica sustentada en principios de calidad y en resultados.","verificado_en":"2026-12-02","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1904233,-17.7787312]}},{"type":"Feature","properties":{"codigo":"VCR-007","nombre":"Dpto. de Registro y Trámites","alias":"Registros y trámites","tipo":"OFICINA","unidad":"VICE-DICAA-REG","edificio":"MDV-007","piso":0,"referencia":null,"horario":"09:00 a 17:00","servicios":"certificados, trámites academicos","descripcion":"Información sobre la matriculación de estudiantes nuevos y antiguos y otros fines a Dpto. Trámites Registro y Títulos","verificado_en":"2026-12-02","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1904421,-17.7774952]}},{"type":"Feature","properties":{"codigo":"VCR-008","nombre":"Dpto. de Títulos","alias":"Títulos","tipo":"OFICINA","unidad":"VICE-DICAA-TIT","edificio":"MDV-007","piso":0,"referencia":null,"horario":"08:30 a 18:30","servicios":"Requisitos, apostilla, seguimiento de títulos","descripcion":"Coordina y controla la ejecución de las disposiciones contenida en el reglamento de titulaciones y certificaciones, a fin de velar por el estricto cumplimiento de las normas establecidas","verificado_en":"2026-12-02","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1903171,-17.7774391]}},{"type":"Feature","properties":{"codigo":"VCR-009","nombre":"Dirección Universitaria de Bienestar Social","alias":"DUBS","tipo":"OFICINA","unidad":"VICE-DUBS","edificio":"MDV-002","piso":0,"referencia":null,"horario":"08:00 a 15:00","servicios":"Seguro universitario estudiantil, trabajo social, becas","descripcion":"Bienestar social, salud, acompañamiento y desarrollo integral de la comunidad universitaria.","verificado_en":"2026-12-02","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.198791,-17.7759141]}},{"type":"Feature","properties":{"codigo":"VCR-010","nombre":"Dirección General de Posgrado","alias":"DGP","tipo":"OFICINA","unidad":"VICE-DGP","edificio":"MDV-008","piso":4,"referencia":"Último Piso","horario":"08:30 a 15:30","servicios":"Trámites Unidades de Posgrado, Trámites Posgraduantes","descripcion":"promovemos la formación avanzada, la excelencia académica y la investigación universitaria.","verificado_en":"2026-11-17","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1818207,-17.7927226]}},{"type":"Feature","properties":{"codigo":"VCR-011","nombre":"Dirección de Investigación, Ciencia, Innovación y Tecnología","alias":"DICIT","tipo":"OFICINA","unidad":"VICE-DICIT","edificio":"MDV-009","piso":0,"referencia":"Oficina 1 y 2","horario":"08:30 a 15:30","servicios":"Proyectos de investigación","descripcion":"se constituye en la principal gestora de la ciencia, la investigación, la tecnología y la innovación, para fortalecer la generación del Conocimiento y lograr el desarrollo integral socio- económico – ambiental deseado; siendo además, la ventana de difusión de la producción y de los eventos científicos que realizan los investigadores y Unidades de Investigación en la UAGRM.","verificado_en":"2026-12-01","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1908823,-17.7765145]}},{"type":"Feature","properties":{"codigo":"VCR-012","nombre":"Dirección de Extensión e Interacción Social","alias":"DEIS","tipo":"OFICINA","unidad":"VICE-DEIS","edificio":"MDV-008","piso":2,"referencia":"2do piso","horario":"08:30 a 15:30","servicios":null,"descripcion":"Extensión, interacción social, emprendimiento y vinculación con el entorno.","verificado_en":"2026-12-01","grupo_id":5},"geometry":{"type":"Point","coordinates":[-63.1818846,-17.7927234]}}]},"edificios":{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"codigo":"MDV-001","nombre":"Edificio Vicerrectorado","alias":"Vicerrectorado","sede":"CAMPUS","pisos":1,"ascensor":false,"descripcion":null,"grupo_id":"5","uso":"administrativo"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.1918882,-17.7781639],[-63.1918675,-17.7783708],[-63.1913539,-17.7783142],[-63.1913843,-17.7780818],[-63.1916757,-17.7781084],[-63.1916745,-17.7781419],[-63.1918882,-17.7781639]]]]}},{"type":"Feature","properties":{"codigo":"MDV-002","nombre":"Edificio DUBS","alias":"DUBS","sede":"CU","pisos":2,"ascensor":false,"descripcion":"Solicitud de becas","grupo_id":"5","uso":"administrativo"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.1988273,-17.7758953],[-63.1988376,-17.7760347],[-63.1986804,-17.7760451],[-63.1986743,-17.7759052],[-63.1988273,-17.7758953]]]]}},{"type":"Feature","properties":{"codigo":"MDV-003","nombre":"Modulo 152","alias":"Pabellón 152","sede":"CAMPUS","pisos":1,"ascensor":false,"descripcion":null,"grupo_id":"5","uso":"administrativo"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.1916994,-17.7774279],[-63.1916739,-17.7777308],[-63.191516,-17.7777158],[-63.1915391,-17.7774152],[-63.1916994,-17.7774279]]]]}},{"type":"Feature","properties":{"codigo":"MDV-004","nombre":"Modulo 145","alias":"Pabellón 145","sede":"CAMPUS","pisos":1,"ascensor":false,"descripcion":null,"grupo_id":"5","uso":"servicios"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.190657,-17.7786697],[-63.1906861,-17.7788142],[-63.1903498,-17.7788697],[-63.1903231,-17.7787287],[-63.190657,-17.7786697]]]]}},{"type":"Feature","properties":{"codigo":"MDV-005","nombre":"Modulo 144","alias":"Pabellón 144","sede":"CAMPUS","pisos":1,"ascensor":false,"descripcion":null,"grupo_id":"5","uso":"administrativo"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.1906995,-17.7790397],[-63.1907189,-17.7791553],[-63.1903935,-17.7792062],[-63.1903753,-17.7790894],[-63.1906995,-17.7790397]]]]}},{"type":"Feature","properties":{"codigo":"MDV-006","nombre":"Departamento de Orientacion vocacional","alias":"Orientacion vocacional","sede":"CAMPUS","pisos":1,"ascensor":false,"descripcion":null,"grupo_id":"5","uso":"servicios"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.1907335,-17.7767897],[-63.190674,-17.7769024],[-63.1905641,-17.7768452],[-63.1906236,-17.7767353],[-63.1907335,-17.7767897]]]]}},{"type":"Feature","properties":{"codigo":"MDV-007","nombre":"Departamento de resgistros, tramites y titulos","alias":"Registros y tramites","sede":"CAMPUS","pisos":1,"ascensor":false,"descripcion":null,"grupo_id":"5","uso":"servicios"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.1904669,-17.7773348],[-63.1906418,-17.7774181],[-63.1905495,-17.7775973],[-63.1904584,-17.7775516],[-63.1904724,-17.7775279],[-63.1902502,-17.7774262],[-63.1903218,-17.7772863],[-63.1904609,-17.7773464],[-63.1904669,-17.7773348]]]]}},{"type":"Feature","properties":{"codigo":"MDV-008","nombre":"Museo de Historia Natural Noel Kempf Mercado","alias":"Museo Noel Kempf Mercado","sede":"MUSEO","pisos":5,"ascensor":true,"descripcion":null,"grupo_id":"5","uso":"academico"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.1816986,-17.7928374],[-63.1817083,-17.7927472],[-63.1817423,-17.7927472],[-63.1817544,-17.7926663],[-63.182024,-17.7927125],[-63.1819827,-17.792886],[-63.1816986,-17.7928374]]]]}},{"type":"Feature","properties":{"codigo":"MDV-009","nombre":"Dirección de Investigación, Ciencia, Innovación y Tecnología","alias":"DICIT","sede":"CAMPUS","pisos":0,"ascensor":false,"descripcion":null,"grupo_id":"5","uso":"administrativo"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-63.1909658,-17.7765321],[-63.1908942,-17.7766672],[-63.1906272,-17.7765384],[-63.1907056,-17.7764017],[-63.1909658,-17.7765321]]]]}}]}};
+
+/* ---------- catálogo de unidades (en el sistema real: tabla geodatos_unidad) ---------- */
+const UNIDADES = [
+  {clave:'vice',  pref:'VICE-RECTORADO', corto:'Vicerrectorado', nombre:'Vicerrectorado'},
+  {clave:'dicaa', pref:'VICE-DICAA', corto:'DICAA', nombre:'DICAA · Calidad Académica'},
+  {clave:'ov', pref:'VICE-OV', corto:'OV', nombre:'Orientación Vocacional'},
+  {clave:'dedte', pref:'VICE-DEDTE', corto:'DEDTE', nombre:'DEDTE · Educación a Distancia'},
+  {clave:'dubs', pref:'VICE-DUBS', corto:'DUBS', nombre:'DUBS · Bienestar Social'},
+  {clave:'dgp', pref:'VICE-DGP', corto:'DGP', nombre:'DGP · Posgrado'},
+  {clave:'dicit', pref:'VICE-DICIT', corto:'DICIT', nombre:'DICIT · Investigación'},
+  {clave:'deis', pref:'VICE-DEIS', corto:'DEIS', nombre:'DEIS · Extensión'},
+];
+const SEDES = {CAMPUS:'Campus', CU:'Ciudad Universitaria', MUSEO:'Museo'};
+const unidadDe = u => UNIDADES.find(x => (u||'').toUpperCase().startsWith(x.pref)) || {clave:'otro', corto:'Otra', nombre:'Otra unidad'};
+const color = clave => getComputedStyle(document.documentElement).getPropertyValue('--u-' + clave).trim();
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const norm = s => (s||'').toString().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const pisoTxt = p => Number(p) === 0 ? 'Planta baja' : `Piso ${p}`;
+const m = n => n < 1000 ? `${Math.round(n)} m` : `${(n/1000).toFixed(2).replace('.',',')} km`;
+const m2 = n => n.toLocaleString('es-BO',{maximumFractionDigits:1}) + ' m²';
+const el = (tag, props={}, ...hijos) => { const e = document.createElement(tag); for (const [k,v] of Object.entries(props)) { if (k==='class') e.className=v; else if (k==='text') e.textContent=v; else if (k.startsWith('on')) e.addEventListener(k.slice(2),v); else e.setAttribute(k,v); } hijos.flat().forEach(h => h!=null && e.append(h)); return e; };
+
+/* ---------- preparar datos ---------- */
+const EDIF = {}, OFIC = [];
+DATOS.edificios.features.forEach(f => { const p=f.properties; p.area = turf.area(f); p.oficinas = []; EDIF[p.codigo] = {f, p}; });
+DATOS.oficinas.features.forEach(f => {
+  const p = f.properties, e = EDIF[p.edificio];
+  p.u = unidadDe(p.unidad); p.aliasUtil = p.alias && !norm(p.u.nombre).includes(norm(p.alias)) && norm(p.alias)!==norm(p.nombre) ? p.alias : ''; p.edif = e ? (e.p.alias || e.p.nombre) : p.edificio; p.sede = e ? e.p.sede : '';
+  p.lon = f.geometry.coordinates[0]; p.lat = f.geometry.coordinates[1];
+  p.txt = norm([p.nombre,p.alias,p.codigo,p.unidad,p.u.nombre,p.edif,p.servicios,p.referencia].join(' '));
+  if (e) e.p.oficinas.push(p);
+  OFIC.push(p);
+});
+OFIC.sort((a,b) => a.nombre.localeCompare(b.nombre,'es'));
+
+/* ---------- mapa ---------- */
+const mapa = L.map('mapa', {zoomControl:false, attributionControl:true});
+const bases = {
+  osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, attribution:'© OpenStreetMap'}),
+  sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:20, maxNativeZoom:19, attribution:'Imágenes © Esri'}),
+};
+bases.osm.addTo(mapa);
+L.control.scale({imperial:false, position:'bottomleft'}).addTo(mapa);
+
+const estiloEdif = () => ({color:css('--mapa-edificio-borde'), weight:2, fillColor:css('--mapa-edificio-borde'), fillOpacity:.14});
+const capaEdif = L.geoJSON(DATOS.edificios, {
+  style: estiloEdif,
+  onEachFeature: (f, capa) => {
+    capa.on('mouseover', () => capa.setStyle({weight:3, fillOpacity:.26}));
+    capa.on('mouseout', () => capa !== estado.edifSel && capa.setStyle(estiloEdif()));
+    capa.on('click', ev => { if (estado.modo) return; L.DomEvent.stopPropagation(ev); analizarEdificio(f.properties.codigo); });
+    capa.bindTooltip(f.properties.alias || f.properties.nombre, {sticky:true, direction:'top', className:'etiqueta-dist'});
+    EDIF[f.properties.codigo].capa = capa;
+  }
+}).addTo(mapa);
+
+const capaOfic = L.layerGroup().addTo(mapa);
+const MARC = {};
+function icono(p, sel){ return L.divIcon({className:'', iconSize:[18,18], iconAnchor:[9,9], html:`<div class="marcador${sel?' sel':''}" style="background:${color(p.u.clave)}"></div>`}); }
+OFIC.forEach(p => {
+  const mk = L.marker([p.lat, p.lon], {icon:icono(p), title:p.nombre, riseOnHover:true});
+  mk.bindPopup(() => popup(p), {maxWidth:320, autoPanPadding:[60,60]});
+  mk.on('click', () => seleccionar(p.codigo, false));
+  MARC[p.codigo] = mk;
+});
+
+function popup(p){
+  const d = el('dl', {class:'datos'},
+    el('dt',{text:'Edificio'}), el('dd',{text:`${p.edif} · ${pisoTxt(p.piso)}${p.referencia ? ' · '+p.referencia : ''}`}),
+    el('dt',{text:'Horario'}), el('dd',{text:p.horario ? `Lun a vie · ${p.horario}` : 'Sin horario registrado'}),
+    el('dt',{text:'Sede'}), el('dd',{text:SEDES[p.sede] || p.sede || '—'}));
+  return el('div', {class:'pop'},
+    el('span', {class:'tipo', style:`color:${color(p.u.clave)}`}, el('span',{class:'punto', style:`background:${color(p.u.clave)};margin:0;box-shadow:none;width:9px;height:9px`}), p.u.nombre),
+    el('h3', {text:p.nombre}),
+    el('p', {class:'sub', text:[p.aliasUtil, p.codigo].filter(Boolean).join(' · ')}),
+    d,
+    p.servicios ? el('div',{class:'etiquetas'}, p.servicios.split(/[;,]/).map(s=>s.trim()).filter(Boolean).map(s=>el('span',{class:'etq',text:s}))) : null,
+    el('a', {class:'btn btn--primario btn--sm', href:'#', text:'Ver ficha completa →'}));
+}
+
+/* ---------- estado y filtros ---------- */
+const estado = {q:'', unidad:'', edificio:'', sede:'', ocultas:new Set(), sel:null, modo:null, radio:300, edifSel:null, verEdif:true, verOfic:true};
+const visibles = () => OFIC.filter(p =>
+  (!estado.q || p.txt.includes(norm(estado.q))) &&
+  (!estado.unidad || p.u.clave === estado.unidad) &&
+  (!estado.edificio || p.edificio === estado.edificio) &&
+  (!estado.sede || p.sede === estado.sede) &&
+  !estado.ocultas.has(p.u.clave));
+
+function pintar(){
+  const vs = visibles(), ids = new Set(vs.map(p=>p.codigo));
+  capaOfic.clearLayers();
+  if (estado.verOfic) vs.forEach(p => capaOfic.addLayer(MARC[p.codigo]));
+  estado.verEdif ? mapa.addLayer(capaEdif) : mapa.removeLayer(capaEdif);
+  // lista
+  const ul = document.getElementById('lista'); ul.replaceChildren();
+  document.getElementById('conteo').textContent = `${vs.length} ${vs.length===1?'oficina publicada':'oficinas publicadas'}`;
+  if (!vs.length){
+    ul.append(el('li',{class:'vacio'}, el('div',{text: estado.q.length===1 ? 'Escribe al menos 2 letras para buscar.' : `No encontramos oficinas para «${estado.q}». Prueba con el nombre de la unidad o un trámite, por ejemplo «títulos» o «becas».`})));
+  }
+  vs.forEach(p => ul.append(el('li',{}, el('button',{class:'res', 'aria-current': String(estado.sel===p.codigo), onclick:()=>seleccionar(p.codigo,true)},
+    el('span',{class:'punto', style:`background:${color(p.u.clave)}`}),
+    el('span',{}, el('b',{text:p.nombre}), el('span',{class:'sub', text:`${p.aliasUtil ? p.aliasUtil+' · ' : ''}${p.u.nombre}`}),
+      el('span',{class:'meta'}, el('span',{text:`${p.edif} · ${pisoTxt(p.piso)}`}), p.horario ? el('span',{text:p.horario}) : null)),
+    el('span',{class:'flecha', text:'›'})))));
+  if (estado.sel && !ids.has(estado.sel)) cerrarFicha();
+  pintarResumen(vs); pintarCapas(); pintarTabla();
+}
+
+function pintarResumen(vs){
+  const area = Object.values(EDIF).reduce((s,e)=>s+e.p.area,0);
+  document.getElementById('resumen').replaceChildren(
+    el('span',{}, el('b',{text:String(vs.length)}), ` de ${OFIC.length} oficinas`),
+    el('span',{}, el('b',{text:String(Object.keys(EDIF).length)}), ' edificios'),
+    el('span',{}, el('b',{text:m2(area)}), ' edificados'));
+}
+
+function pintarCapas(){
+  const c = document.getElementById('capas-cuerpo'); c.replaceChildren();
+  const fila = (chk, muestra, texto, n, cambio) => el('label',{class:'capa'}, (()=>{const i=el('input',{type:'checkbox'}); i.checked=chk; i.addEventListener('change',e=>cambio(e.target.checked)); return i;})(), muestra, el('span',{text:texto}), n!=null ? el('span',{class:'n',text:String(n)}) : null);
+  c.append(
+    fila(estado.verEdif, el('span',{class:'muestra poli'}), 'Edificios del Vicerrectorado', Object.keys(EDIF).length, v=>{estado.verEdif=v; pintar();}),
+    fila(estado.verOfic, el('span',{class:'muestra', style:`background:${css('--u-otro')}`}), 'Oficinas', OFIC.length, v=>{estado.verOfic=v; pintar();}),
+    el('div',{class:'sep', text:'Oficinas por unidad'}));
+  UNIDADES.forEach(u => { const n = OFIC.filter(p=>p.u.clave===u.clave).length; if (!n) return;
+    c.append(fila(!estado.ocultas.has(u.clave), el('span',{class:'muestra', style:`background:${color(u.clave)}`}), u.nombre, n, v=>{ v?estado.ocultas.delete(u.clave):estado.ocultas.add(u.clave); pintar(); })); });
+}
+
+/* ---------- selección y ficha ---------- */
+function seleccionar(codigo, volar){
+  const prev = estado.sel; estado.sel = codigo;
+  if (prev && MARC[prev]) MARC[prev].setIcon(icono(OFIC.find(o=>o.codigo===prev)));
+  const p = OFIC.find(o=>o.codigo===codigo); MARC[codigo].setIcon(icono(p,true));
+  if (volar){ mapa.flyTo([p.lat,p.lon], 19, {duration:.6}); mapa.once('moveend', ()=>MARC[codigo].openPopup()); }
+  document.querySelectorAll('.res').forEach(b => b.setAttribute('aria-current', String(b.querySelector('b').textContent===p.nombre)));
+  const f = document.getElementById('ficha'); f.classList.add('abierta');
+  f.replaceChildren(
+    el('div',{class:'ficha-cab'}, el('span',{class:'punto', style:`background:${color(p.u.clave)}`}),
+      el('div',{}, el('h2',{text:p.nombre}), el('small',{text:`${p.u.nombre} · ${p.codigo}`})),
+      el('button',{class:'btn btn--icono btn--sm', 'aria-label':'Cerrar ficha', onclick:cerrarFicha, text:'✕'})),
+    el('dl',{class:'datos'},
+      el('dt',{text:'Edificio'}), el('dd',{text:`${p.edif} · ${pisoTxt(p.piso)}`}),
+      el('dt',{text:'Horario'}), el('dd',{text:p.horario ? `Lun a vie · ${p.horario}` : 'Sin horario registrado'}),
+      el('dt',{text:'Ubicación'}), el('dd',{text:`${p.lat.toFixed(6)}, ${p.lon.toFixed(6)} · WGS84`})),
+    el('div',{class:'acciones'}, el('a',{class:'btn btn--primario btn--sm', href:'#', text:'Ver ficha completa →'}), el('button',{class:'btn btn--sm', onclick:()=>{ activarPestana('p-analisis'); cercanaDesde(L.latLng(p.lat,p.lon), p.codigo); }, text:'Oficinas cercanas'})));
+}
+function cerrarFicha(){ document.getElementById('ficha').classList.remove('abierta'); if (estado.sel && MARC[estado.sel]) MARC[estado.sel].setIcon(icono(OFIC.find(o=>o.codigo===estado.sel))); estado.sel=null; document.querySelectorAll('.res').forEach(b=>b.setAttribute('aria-current','false')); }
+
+/* ---------- análisis espacial (en el sistema real: PostGIS vía API) ---------- */
+const capaAnalisis = L.layerGroup().addTo(mapa);
+const res = document.getElementById('a-resultado');
+function limpiarAnalisis(){ capaAnalisis.clearLayers(); res.classList.remove('visible'); res.replaceChildren(); if (estado.edifSel){ estado.edifSel.setStyle(estiloEdif()); estado.edifSel=null; } document.getElementById('a-edificio').value=''; document.querySelectorAll('.herr').forEach(h=>h.classList.remove('activa')); cancelarModo(); }
+function itemOficina(p, der){ return el('li',{}, el('span',{class:'punto', style:`background:${color(p.u.clave)};margin:0;box-shadow:none;width:10px;height:10px`}), el('button',{text:p.nombre, onclick:()=>seleccionar(p.codigo,true)}), der ? el('span',{class:'der',text:der}) : null); }
+
+function analizarEdificio(codigo){
+  activarPestana('p-analisis'); limpiarAnalisis();
+  const e = EDIF[codigo]; if (!e) return;
+  document.getElementById('a-edificio').value = codigo; document.getElementById('h-edificio').classList.add('activa');
+  estado.edifSel = e.capa; e.capa.setStyle({color:css('--mapa-sel'), weight:3.5, dashArray:'6 4', fillColor:css('--mapa-sel'), fillOpacity:.22});
+  mapa.flyToBounds(e.capa.getBounds(), {padding:[80,80], maxZoom:19, duration:.6});
+  const dentro = OFIC.filter(p => turf.booleanPointInPolygon(turf.point([p.lon,p.lat]), e.f));
+  res.classList.add('visible');
+  res.replaceChildren(el('h4',{text:e.p.nombre}), el('p',{class:'nota', text:`${e.p.codigo} · ${SEDES[e.p.sede]||e.p.sede} · uso ${e.p.uso||'—'}`}),
+    el('div',{class:'kpis'}, el('div',{class:'kpi'}, el('b',{text:m2(e.p.area)}), el('span',{text:'Área'})), el('div',{class:'kpi'}, el('b',{text:String(e.p.pisos)}), el('span',{text:e.p.pisos===1?'Piso':'Pisos'})), el('div',{class:'kpi'}, el('b',{text:String(dentro.length)}), el('span',{text:'Oficinas'}))),
+    dentro.length ? el('ul',{class:'mini'}, dentro.map(p=>itemOficina(p, pisoTxt(p.piso)))) : el('p',{class:'nota', text:'Ninguna oficina publicada dentro de este edificio.'}));
+}
+
+function radioDesde(latlng){
+  capaAnalisis.clearLayers(); document.getElementById('h-radio').classList.add('activa');
+  const c = turf.point([latlng.lng, latlng.lat]), r = estado.radio;
+  L.circle(latlng, {radius:r, color:css('--color-foco'), weight:2, fillColor:css('--color-foco'), fillOpacity:.1, dashArray:'5 5'}).addTo(capaAnalisis);
+  L.marker(latlng, {icon:L.divIcon({className:'', html:'<div class="yo"></div>', iconSize:[16,16], iconAnchor:[8,8]})}).addTo(capaAnalisis);
+  const dentro = OFIC.map(p=>({p, d:turf.distance(c, turf.point([p.lon,p.lat]), {units:'meters'})})).filter(x=>x.d<=r).sort((a,b)=>a.d-b.d);
+  mapa.flyToBounds(L.latLng(latlng).toBounds(r*2.4), {duration:.6});
+  res.classList.add('visible');
+  res.replaceChildren(el('h4',{text:`${dentro.length} ${dentro.length===1?'oficina':'oficinas'} a ${m(r)} o menos`}),
+    el('p',{class:'nota', text:`Centro: ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}`}),
+    dentro.length ? el('ul',{class:'mini'}, dentro.map(x=>itemOficina(x.p, m(x.d)))) : el('p',{class:'nota', text:'No hay oficinas dentro de este radio. Prueba con uno mayor.'}));
+}
+
+function cercanaDesde(latlng, excluir){
+  capaAnalisis.clearLayers(); document.getElementById('h-cercana').classList.add('activa');
+  const o = turf.point([latlng.lng, latlng.lat]);
+  const orden = OFIC.filter(p=>p.codigo!==excluir).map(p=>({p, d:turf.distance(o, turf.point([p.lon,p.lat]), {units:'meters'})})).sort((a,b)=>a.d-b.d);
+  const n = orden[0]; if (!n) return;
+  const linea = L.polyline([latlng, [n.p.lat,n.p.lon]], {color:css('--mapa-sel'), weight:3, dashArray:'8 6'}).addTo(capaAnalisis);
+  if (!excluir) L.marker(latlng, {icon:L.divIcon({className:'', html:'<div class="yo"></div>', iconSize:[16,16], iconAnchor:[8,8]})}).addTo(capaAnalisis);
+  L.marker(linea.getCenter(), {interactive:false, icon:L.divIcon({className:'', html:`<span class="etiqueta-dist">${m(n.d)}</span>`, iconSize:[0,0]})}).addTo(capaAnalisis);
+  mapa.flyToBounds(linea.getBounds(), {padding:[90,90], maxZoom:19, duration:.6});
+  res.classList.add('visible');
+  res.replaceChildren(el('h4',{text:`La más cercana: ${n.p.nombre}`}), el('p',{class:'nota', text:`A ${m(n.d)} en línea recta · ${n.p.edif} · ${pisoTxt(n.p.piso)}`}),
+    el('ul',{class:'mini'}, orden.slice(0,4).map(x=>itemOficina(x.p, m(x.d)))));
+}
+
+function activarModo(modo){
+  estado.modo = modo; document.getElementById('mapa-caja').classList.add('eligiendo');
+  document.getElementById('aviso-texto').textContent = modo==='radio' ? `Haz clic en el mapa para dibujar un radio de ${m(estado.radio)}` : 'Haz clic en el mapa para buscar la oficina más cercana';
+  document.getElementById('aviso-modo').classList.add('visible');
+}
+function cancelarModo(){ estado.modo=null; document.getElementById('mapa-caja').classList.remove('eligiendo'); document.getElementById('aviso-modo').classList.remove('visible'); }
+mapa.on('click', e => { if (!estado.modo) return; const md = estado.modo; cancelarModo(); md==='radio' ? radioDesde(e.latlng) : cercanaDesde(e.latlng); });
+mapa.on('mousemove', e => document.getElementById('coords').textContent = `Lat ${e.latlng.lat.toFixed(6)}  ·  Lon ${e.latlng.lng.toFixed(6)}`);
+
+function miUbicacion(fn){
+  if (!navigator.geolocation) return alertaMapa('No pudimos obtener tu ubicación. Revisa el permiso del navegador.');
+  navigator.geolocation.getCurrentPosition(pos => fn(L.latLng(pos.coords.latitude, pos.coords.longitude)), () => alertaMapa('No pudimos obtener tu ubicación. Revisa el permiso del navegador.'), {timeout:8000});
+}
+function alertaMapa(t){ const a=document.getElementById('aviso-modo'); document.getElementById('aviso-texto').textContent=t; a.classList.add('visible'); setTimeout(()=>a.classList.remove('visible'),4000); }
+
+/* ---------- tabla de atributos ---------- */
+const COLS = {
+  oficinas: [['nombre','Oficina'],['unidad','Unidad'],['edif','Edificio'],['piso','Piso']],
+  edificios: [['nombre','Edificio'],['sede','Sede'],['pisos','Pisos'],['n','Ofic.'],['area','Área m²']],
+};
+const tabla = {modo:'oficinas', col:'nombre', asc:true, filtro:''};
+function filasTabla(){
+  const f = norm(tabla.filtro);
+  let filas = tabla.modo==='oficinas'
+    ? visibles().map(p=>({...p, unidad:p.u.corto}))
+    : Object.values(EDIF).map(e=>({...e.p, n:e.p.oficinas.length, sede:SEDES[e.p.sede]||e.p.sede}));
+  if (f) filas = filas.filter(r => norm(Object.values(r).join(' ')).includes(f));
+  return filas.sort((a,b) => { const x=a[tabla.col], y=b[tabla.col]; const c = typeof x==='number' ? x-y : String(x??'').localeCompare(String(y??''),'es'); return tabla.asc ? c : -c; });
+}
+function pintarTabla(){
+  const cols = COLS[tabla.modo], filas = filasTabla();
+  document.getElementById('t-cab').replaceChildren(el('tr',{}, cols.map(([k,t]) => el('th',{onclick:()=>{ tabla.asc = tabla.col===k ? !tabla.asc : true; tabla.col=k; pintarTabla(); }}, t, el('span',{class:'ord', text: tabla.col===k ? (tabla.asc?' ▲':' ▼') : ' ↕'})))));
+  document.getElementById('t-cuerpo').replaceChildren(...filas.map(r => el('tr',{class:'fila', onclick:()=> tabla.modo==='oficinas' ? seleccionar(r.codigo,true) : analizarEdificio(r.codigo)},
+    cols.map(([k]) => k==='nombre' ? el('td',{}, el('div',{text:r.nombre}), el('code',{text:r.codigo}))
+      : k==='area' ? el('td',{class:'num', text:r.area.toLocaleString('es-BO',{maximumFractionDigits:1})})
+      : k==='piso' ? el('td',{text:pisoTxt(r.piso)})
+      : el('td',{class: typeof r[k]==='number'?'num':'', text: r[k]==null ? '—' : String(r[k])})))));
+  const pie = document.getElementById('t-pie');
+  pie.replaceChildren(tabla.modo==='edificios' ? el('tr',{}, el('td',{colspan:'3', text:'Total'}), el('td',{class:'num', text:String(filas.reduce((s,r)=>s+r.n,0))}), el('td',{class:'num', text:filas.reduce((s,r)=>s+r.area,0).toLocaleString('es-BO',{maximumFractionDigits:1})})) : '');
+  document.getElementById('t-conteo').textContent = `${filas.length} ${tabla.modo==='oficinas'?'oficinas':'edificios'}`;
+}
+document.getElementById('t-csv').addEventListener('click', () => {
+  const cols = COLS[tabla.modo], filas = filasTabla();
+  const csv = [cols.map(c=>c[1]).join(';'), ...filas.map(r => cols.map(([k])=>`"${String(k==='area'?r.area.toFixed(1):r[k]??'').replace(/"/g,'""')}"`).join(';'))].join('\n');
+  const a = el('a',{href:URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})), download:`ubica-${tabla.modo}.csv`}); a.click();
+});
+
+/* ---------- eventos de la interfaz ---------- */
+function activarPestana(id){ document.querySelectorAll('.pestanas button').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.panel===id))); document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('activo', p.id===id)); }
+document.querySelectorAll('.pestanas button').forEach(b => b.addEventListener('click', ()=>activarPestana(b.dataset.panel)));
+const q = document.getElementById('q');
+let t; q.addEventListener('input', () => { document.getElementById('q-limpiar').style.display = q.value ? 'block' : 'none'; clearTimeout(t); t = setTimeout(()=>{ estado.q = q.value.trim(); pintar(); }, 200); });
+document.getElementById('q-limpiar').addEventListener('click', () => { q.value=''; estado.q=''; document.getElementById('q-limpiar').style.display='none'; pintar(); q.focus(); });
+const fu = document.getElementById('f-unidad'); UNIDADES.forEach(u => OFIC.some(p=>p.u.clave===u.clave) && fu.append(el('option',{value:u.clave, text:u.nombre})));
+fu.addEventListener('change', () => { estado.unidad = fu.value; pintar(); });
+const fe = document.getElementById('f-edificio'), ae = document.getElementById('a-edificio');
+Object.values(EDIF).sort((a,b)=>(a.p.alias||a.p.nombre).localeCompare(b.p.alias||b.p.nombre,'es')).forEach(e => { fe.append(el('option',{value:e.p.codigo, text:e.p.alias||e.p.nombre})); ae.append(el('option',{value:e.p.codigo, text:`${e.p.alias||e.p.nombre} (${e.p.codigo})`})); });
+fe.addEventListener('change', () => { estado.edificio = fe.value; pintar(); });
+ae.addEventListener('change', () => ae.value ? analizarEdificio(ae.value) : limpiarAnalisis());
+const chips = document.getElementById('chips-sede');
+function pintarChips(){ chips.replaceChildren(...[['', 'Todas', OFIC.length], ...Object.entries(SEDES).map(([k,v])=>[k, v, OFIC.filter(p=>p.sede===k).length]).filter(x=>x[2])].map(([k,t,n]) => el('button',{class:'chip'+(estado.sede===k?' activo':''), onclick:()=>{ estado.sede=k; pintarChips(); pintar();
+if (matchMedia('(max-width:820px), (max-height:820px)').matches) document.getElementById('capas-plegar').click(); }}, `${t} `, el('span',{text:`· ${n}`})))); }
+document.querySelectorAll('#radios button').forEach(b => b.addEventListener('click', () => { estado.radio=+b.dataset.m; document.querySelectorAll('#radios button').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); }));
+document.querySelectorAll('[data-elegir]').forEach(b => b.addEventListener('click', () => activarModo(b.dataset.elegir)));
+document.querySelectorAll('[data-ubicacion]').forEach(b => b.addEventListener('click', () => miUbicacion(ll => b.dataset.ubicacion==='radio' ? radioDesde(ll) : cercanaDesde(ll))));
+document.getElementById('aviso-cancelar').addEventListener('click', cancelarModo);
+document.getElementById('a-limpiar').addEventListener('click', limpiarAnalisis);
+document.querySelectorAll('#t-modo button').forEach(b => b.addEventListener('click', () => { tabla.modo=b.dataset.modo; tabla.col='nombre'; tabla.asc=true; document.querySelectorAll('#t-modo button').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); pintarTabla(); }));
+document.getElementById('t-filtro').addEventListener('input', e => { tabla.filtro=e.target.value; pintarTabla(); });
+document.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => { const k=b.dataset.base; Object.entries(bases).forEach(([n,c]) => n===k ? c.addTo(mapa) : mapa.removeLayer(c)); document.getElementById('mapa').classList.toggle('base-sat', k==='sat'); document.querySelectorAll('[data-base]').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); }));
+document.getElementById('b-mas').addEventListener('click', ()=>mapa.zoomIn());
+document.getElementById('b-menos').addEventListener('click', ()=>mapa.zoomOut());
+const verTodo = () => mapa.flyToBounds(capaEdif.getBounds(), {padding:[50,50], duration:.6});
+document.getElementById('b-todo').addEventListener('click', verTodo);
+document.getElementById('b-cerca').addEventListener('click', () => { activarPestana('p-analisis'); miUbicacion(cercanaDesde); });
+document.getElementById('capas-plegar').addEventListener('click', e => { const c=document.getElementById('capas'); const cerr=c.classList.toggle('cerrada'); e.currentTarget.setAttribute('aria-expanded', String(!cerr)); });
+document.querySelector('[data-accion=tema]').addEventListener('click', e => {
+  const r = document.documentElement, osc = r.dataset.theme !== 'dark'; r.dataset.theme = osc ? 'dark' : 'light';
+  e.currentTarget.setAttribute('aria-label', osc ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+  capaEdif.setStyle(estiloEdif()); OFIC.forEach(p => MARC[p.codigo].setIcon(icono(p, p.codigo===estado.sel))); pintar();
+});
+
+/* ---------- arranque (la maqueta acepta ?tema=dark&p=analisis|tabla&demo=radio|edificio|cercana) ---------- */
+const P = new URLSearchParams(location.search);
+if (P.get('tema')==='dark') document.querySelector('[data-accion=tema]').click();
+mapa.fitBounds(capaEdif.getBounds(), {padding:[40,40]});
+pintarChips(); pintar();
+if (matchMedia('(max-width:820px), (max-height:820px)').matches) document.getElementById('capas-plegar').click();
+if (P.get('p')) activarPestana('p-' + P.get('p'));
+const demo = P.get('demo');
+if (demo==='radio') { estado.radio=300; setTimeout(()=>radioDesde(L.latLng(-17.7775,-63.1909)), 300); }
+if (demo==='edificio') setTimeout(()=>analizarEdificio('MDV-007'), 300);
+if (demo==='cercana') setTimeout(()=>cercanaDesde(L.latLng(-17.7769,-63.1925)), 300);
+if (demo==='sel') setTimeout(()=>seleccionar('VCR-008', true), 300);
+</script>
+</body>
+</html>

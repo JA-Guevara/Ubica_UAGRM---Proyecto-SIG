@@ -1,0 +1,13 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe pkg Análisis espacial (Visor SIG)
+left to right direction
+package "Análisis espacial (Visor SIG)" as P {
+  label "(from Identificación de paquetes)" as lbl
+}
+usecase "CU04 Realizar consultas\nespaciales y por atributos\n(from Casos de uso)" as A
+usecase "CU08 Generar plano digital,\ntabla de infraestructura y exportar\n(from Casos de uso)" as B
+P ..> A
+P ..> B
+@enduml

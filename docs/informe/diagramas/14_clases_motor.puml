@@ -1,0 +1,87 @@
+@startuml
+!include ea.iuml
+skinparam linetype ortho
+mainframe class Diagrama de clases de diseño · motor de capas y servicios
+class Capa {
+  + codigo: String
+  + nombre: String
+  + tipo_geometria: TipoGeometria
+  + campos: JSON
+  + simbologia: JSON
+  + orden: Integer
+  + visible: Boolean
+  + publicada: Boolean
+  + clean()
+}
+class Entidad {
+  + geom: Geometry
+  + atributos: JSON
+  + area_m2: Decimal
+  + longitud_m: Decimal
+  + lat: Float
+  + lon: Float
+  + clean()
+  + save()
+}
+class HistorialCambio {
+  + capa_codigo: String
+  + entidad_ref: String
+  + accion: AccionHistorial
+  + fecha: DateTime
+  + valores_anteriores: JSON
+  + valores_nuevos: JSON
+}
+class "«service»\nConsultasSIG" as CS {
+  + listar_capas(usuario)
+  + obtener_features(capa, ids)
+  + seleccionar_por_atributos(capa, reglas, logica, modo)
+  + seleccionar_por_ubicacion(objetivo, origen, predicado, distancia_m)
+  + buffer_y_cercana(lat, lon, radio_m)
+  + crear_capa_desde_seleccion(nombre, codigo, origen, ids)
+  + editar_entidad_atributos(capa, id, cambios)
+}
+class "«service»\nServiciosCapa" as SC {
+  + importar_archivo_capa(archivo, nombre)
+  + exportar_geojson_bytes(capa, features)
+  + exportar_csv_bytes(capa, features)
+  + exportar_shapefile_zip_bytes(capa, features)
+  + registrar_cambio(capa, entidad, accion)
+}
+class "«service»\nServiciosGeodatos" as SG {
+  + area_m2(geom): Decimal
+  + longitud_m(geom): Decimal
+  + centro(geom): Point
+  + validar_punto_edificio(geom, edificio, piso)
+  + sede_por_ubicacion(geom): Sede
+}
+class "«selector»\nSelectoresPortal" as SP {
+  + ambientes_publicados(sede)
+  + edificios_con_publicados()
+  + buscar(q)
+}
+class Grupo
+class User
+enum "«enumeration»\nTipoGeometria" as TG {
+  Point
+  LineString
+  Polygon
+}
+enum "«enumeration»\nAccionHistorial" as AH {
+  crear
+  editar
+  eliminar
+  publicar
+  importar
+}
+Capa "1" *-- "0..*" Entidad : contiene >
+Grupo "0..1" -- "0..*" Capa
+User "0..1" -- "0..*" Capa : creado_por
+User "0..1" -- "0..*" HistorialCambio : registra
+CS ..> Capa
+CS ..> Entidad
+SC ..> HistorialCambio
+SC ..> Capa
+CS ..> SG
+Capa .. TG
+HistorialCambio .. AH
+@enduml

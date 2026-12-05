@@ -1,0 +1,18 @@
+@startuml
+!include ea.iuml
+skinparam linetype polyline
+mainframe stm Máquina de estados de Entidad de una capa
+[*] --> Registrada : digitalizar o importar [geometría válida\ny del tipo de la capa] / INSERT
+state Registrada {
+  Registrada : entry / calcular área, longitud, lat y lon
+  Registrada : do / mostrar en la capa y en la tabla de atributos
+}
+state "En edición" as ED
+state Seleccionada
+Registrada --> Seleccionada : identificar o consulta espacial
+Seleccionada --> Registrada : limpiar selección
+Registrada --> ED : activar edición [editor o administrador]
+ED --> Registrada : guardar [tipo y dominio válidos] /\nUPDATE + HistorialCambio
+ED --> Registrada : descartar
+Registrada --> [*] : eliminar [permiso] / DELETE + HistorialCambio
+@enduml

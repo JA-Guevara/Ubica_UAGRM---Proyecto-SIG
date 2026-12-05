@@ -1,0 +1,33 @@
+@startuml
+!include ea.iuml
+mainframe sd CU02: Consultar ficha de la oficina y su código QR
+autonumber
+actor Visitante
+participant "UI_Ficha\n(ficha.html)" as UI
+participant "CtrlFicha\n(ficha.ambiente_detalle)" as C
+participant "Ambiente\n(ORM)" as M
+participant "GeneradorQR\n(segno)" as Q
+database "PostgreSQL\n+ PostGIS" as DB
+participant "Mapas base\nexternos" as MB
+Visitante -> UI : escanea el QR de la puerta\no toca «Ver ficha completa»
+UI -> C : GET /oficina/CAMPUS-RTT-TIT/
+activate C
+C -> M : get(codigo, publicado=True)
+M -> DB : SELECT ambiente JOIN unidad,\nedificio, sede, tipo_ambiente
+DB --> M : registro
+alt no existe o no publicado
+  C --> UI : 404 «No encontramos esa oficina»
+else publicado
+  C --> UI : HTML de la ficha (datos, servicios, coordenadas)
+end
+deactivate C
+UI -> MB : GET teselas XYZ (minimapa)
+MB --> UI : imágenes 256 px
+UI -> C : GET /oficina/CAMPUS-RTT-TIT/qr.svg
+activate C
+C -> Q : make(url_absoluta_de_la_ficha)
+Q --> C : SVG
+C --> UI : image/svg+xml
+deactivate C
+UI --> Visitante : ficha con mapa y QR descargable
+@enduml

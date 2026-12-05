@@ -1,0 +1,34 @@
+@startuml
+!include ea.iuml
+mainframe sd CU07: Gestionar capas vectoriales (importar una capa)
+autonumber
+actor "Administrador SIG" as A
+participant "UI_VisorSIG\n(visor.js)" as UI
+participant "CtrlCapas\n(api_sig_capa_importar)" as C
+participant "ServiciosCapa\n(importar_archivo_capa)" as S
+participant "GDAL / OGR\n(DataSource)" as G
+participant "Capa / Entidad\n(ORM)" as M
+database "PostgreSQL\n+ PostGIS" as DB
+A -> UI : «Importar» · elige .gpkg, .geojson,\n.zip (Shapefile), .kml o .csv
+UI -> C : POST /api/sig/capas/importar/ (multipart)
+activate C
+C -> C : exigir permiso de administrador
+C -> S : importar_archivo_capa(archivo, nombre)
+activate S
+alt formato ráster o no soportado
+  S --> C : ValidationError «Solo datos vectoriales»
+  C --> UI : 400
+else vectorial
+  S -> G : abrir capa y leer features
+  G --> S : geometrías + atributos
+  S -> S : forzar 2D, transformar a EPSG:4326,\ninferir campos y tipos
+  S -> M : crear Capa + Entidades
+  M -> DB : INSERT capas_capa, capas_entidad\n(área y longitud con geography)
+  S -> DB : INSERT capas_historialcambio ('importar')
+  S --> C : capa creada (n entidades)
+  C --> UI : 201 JSON
+end
+deactivate S
+deactivate C
+UI -> UI : agregar la capa al panel de capas y a la leyenda
+@enduml

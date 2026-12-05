@@ -1,0 +1,29 @@
+@startuml
+!include ea.iuml
+mainframe sd CU08: Generar plano digital, tabla de infraestructura y exportar
+autonumber
+actor "Visitante /\nAdministrador SIG" as U
+participant "UI_Layout\n(layout.html)" as UI
+participant "CtrlVisor\n(visor_layout)" as C
+participant "CtrlCapas\n(api_sig_capa_exportar)" as CE
+participant "ServiciosCapa" as S
+database "PostgreSQL\n+ PostGIS" as DB
+U -> UI : «Layout / PDF»
+UI -> C : GET /visor/layout/
+activate C
+C -> DB : COUNT, SUM(area_m2), SUM(longitud_m) por capa
+DB --> C : resumen de infraestructura
+C --> UI : plano con título, leyenda, escala,\nnorte, grilla WGS84, fecha y autores
+deactivate C
+U -> UI : «Exportar / Imprimir PDF»
+UI -> UI : window.print() → PDF
+loop por cada capa a entregar
+  U -> CE : GET /api/sig/capas/<capa>/exportar/shp/
+  activate CE
+  CE -> S : exportar_shapefile_zip_bytes(capa, features)
+  S -> S : ogr2ogr → .shp .dbf .prj (WGS84)
+  S --> CE : zip
+  CE --> U : descarga (también GeoJSON y CSV)
+  deactivate CE
+end
+@enduml
