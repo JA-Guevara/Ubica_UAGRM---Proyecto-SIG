@@ -353,8 +353,16 @@ def _anexar_a_capa_sistema(capa_destino, familia, registros, usuario, grupo, pub
     if esperado is None:
         raise ValidationError(f'Capa destino desconocida: {capa_destino}.')
     if familia != esperado:
+        nombres_sis = {
+            'sys:ambientes': 'Oficinas y ambientes',
+            'sys:edificios': 'Edificios',
+            'sys:puntos': 'Puntos de interés',
+            'sys:areas': 'Áreas, canchas y parqueos',
+            'sys:vias': 'Senderos y vías internas',
+        }
         raise ValidationError(
-            f'Geometría incompatible: el archivo trae {familia} y «{capa_destino}» requiere {esperado}.'
+            f'Geometría incompatible: el archivo trae {familia} y «{nombres_sis.get(capa_destino, capa_destino)}» '
+            f'({capa_destino}) requiere {esperado}. Elige "Crear como capa nueva independiente" o una capa {familia}.'
         )
 
     grupo_def = grupo or Grupo.objects.order_by('id').first()

@@ -1417,9 +1417,32 @@
     var btnImp = document.getElementById("btn-importar-capa");
     if (btnImp) {
         var impDestino = document.getElementById("imp-destino");
+        var impArchivo = document.getElementById("imp-archivo");
         var wrapNombre = document.getElementById("wrap-imp-nombre");
+        var familiaArchivo = null;
+
+        function detectarFamiliaGeoJson(archivo, cb) {
+            familiaArchivo = null;
+            if (!archivo || !/\.(geojson|json)$/i.test(archivo.name)) { cb(null); return; }
+            var reader = new FileReader();
+            reader.onload = function () {
+                try {
+                    var obj = JSON.parse(String(reader.result || "{}"));
+                    var feats = obj.type === "FeatureCollection" ? (obj.features || []) : (obj.type === "Feature" ? [obj] : []);
+                    var gtype = feats[0] && feats[0].geometry && feats[0].geometry.type;
+                    if (gtype === "Point" || gtype === "MultiPoint") cb("Point");
+                    else if (gtype === "LineString" || gtype === "MultiLineString") cb("LineString");
+                    else if (gtype === "Polygon" || gtype === "MultiPolygon") cb("Polygon");
+                    else cb(null);
+                } catch (e) { cb(null); }
+            };
+            reader.onerror = function () { cb(null); };
+            reader.readAsText(archivo);
+        }
+
         function poblarDestinosImportacion() {
             if (!impDestino) return;
+            var previo = impDestino.value || "";
             impDestino.replaceChildren();
             var o0 = document.createElement("option");
             o0.value = "";
@@ -1428,9 +1451,13 @@
             estado.capas.forEach(function (c) {
                 var opt = document.createElement("option");
                 opt.value = c.key;
-                opt.textContent = "Adicionar (Append) a: " + c.nombre + " (" + c.tipo_geometria + ")";
+                var compatible = !familiaArchivo || c.tipo_geometria === familiaArchivo;
+                opt.disabled = !compatible;
+                opt.textContent = "Adicionar (Append) a: " + c.nombre + " (" + c.tipo_geometria + ")" + (compatible ? "" : " — incompatible");
                 impDestino.appendChild(opt);
             });
+            var opcionValida = previo && Array.from(impDestino.options).some(function (o) { return o.value === previo && !o.disabled; });
+            impDestino.value = opcionValida ? previo : "";
             if (wrapNombre) wrapNombre.hidden = Boolean(impDestino.value);
         }
         if (impDestino) {
@@ -1438,7 +1465,18 @@
                 if (wrapNombre) wrapNombre.hidden = Boolean(impDestino.value);
             });
         }
+        if (impArchivo) {
+            impArchivo.addEventListener("change", function () {
+                detectarFamiliaGeoJson(impArchivo.files && impArchivo.files[0], function (fam) {
+                    familiaArchivo = fam;
+                    poblarDestinosImportacion();
+                });
+            });
+        }
         btnImp.addEventListener("click", function () {
+            document.getElementById("form-importar-capa").reset();
+            familiaArchivo = null;
+            if (impDestino) impDestino.value = "";
             poblarDestinosImportacion();
             document.getElementById("dlg-importar").showModal();
         });
