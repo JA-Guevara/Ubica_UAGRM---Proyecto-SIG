@@ -328,7 +328,12 @@
                 </div>
                 <div class="fila-inline">
                     <span id="tabla-contador" class="pill pill--neutro">0 de 0 seleccionados</span>
+                    {% if puede_editar %}
+                        <button type="button" class="btn btn--sm btn--primario" id="btn-tabla-nueva-ent" title="Agregar entidad puntual por coordenadas">+ Nueva entidad</button>
+                        <button type="button" class="btn btn--sm" id="btn-tabla-eliminar-sel" style="color: var(--color-error);">Eliminar sel.</button>
+                    {% endif %}
                     <button type="button" class="btn btn--sm" id="btn-zoom-sel">Zoom a selección</button>
+                    <button type="button" class="btn btn--sm" id="btn-gmaps-sel" title="Abrir la ubicación seleccionada en Google Maps">Navegar (Google Maps) ↗</button>
                     <a class="btn btn--sm" id="btn-exp-geojson" href="#">GeoJSON</a>
                     <a class="btn btn--sm" id="btn-exp-csv" href="#">CSV</a>
                     <a class="btn btn--sm" id="btn-exp-shp" href="#">Shapefile .zip</a>
@@ -369,8 +374,21 @@
                 <option value="Polygon">Polígono</option>
             </select>
         </label>
-        <label class="campo-etiqueta">Campos (uno por línea: nombre:tipo:dominio opcional separado por coma)
-            <textarea id="dlg-capa-campos" class="campo" rows="4" placeholder="codigo:texto&#10;nombre:texto&#10;estado:texto:activo,inactivo"></textarea>
+        <div class="campo-etiqueta">
+            <div class="fila-inline" style="justify-content: space-between;">
+                <span>Columnas / atributos de la capa</span>
+                <button type="button" class="btn-mini" id="btn-nueva-capa-add-campo">+ Agregar columna</button>
+            </div>
+            <div id="nueva-capa-campos-visual" class="campo-builder-list"></div>
+            <textarea id="dlg-capa-campos" class="campo" rows="2" hidden></textarea>
+        </div>
+        <label class="campo-check">
+            <input id="dlg-capa-publicar" type="checkbox" checked>
+            Publicar inmediatamente en el Portal Global (/)
+        </label>
+        <label class="campo-check">
+            <input id="dlg-capa-editar-luego" type="checkbox" checked>
+            Activar edición en mapa al crear (para dibujar de inmediato)
         </label>
         <div class="fila-inline">
             <button type="submit" class="btn btn--primario">Crear capa</button>
@@ -416,6 +434,7 @@
         <div id="dlg-ficha-edit-inline" hidden style="border-top: 1px solid var(--color-borde); padding-top: 10px; display: grid; gap: 8px;"></div>
         <div class="fila-inline">
             <a id="dlg-ficha-enlace" class="btn btn--sm btn--primario" href="#" hidden>Abrir ficha completa →</a>
+            <a id="dlg-ficha-gmaps" class="btn btn--sm" href="#" target="_blank" rel="noopener noreferrer" hidden>Navegar en Google Maps ↗</a>
             <a id="dlg-ficha-editar" class="btn btn--sm" href="#" hidden>Editar oficina en Panel ↗</a>
             <button type="button" class="btn btn--sm" id="dlg-ficha-editar-inline-btn" hidden>Editar atributos aquí</button>
             <button type="button" class="btn btn--sm" id="dlg-ficha-cerrar">Cerrar</button>
@@ -451,9 +470,14 @@
             <select id="prop-campo-etiq" class="campo"></select>
         </label>
         <div id="prop-admin-campos">
-            <label class="campo-etiqueta">Esquema de campos (nombre:tipo:dominio1,dominio2)
-                <textarea id="prop-campos-texto" class="campo" rows="4"></textarea>
-            </label>
+            <div class="campo-etiqueta">
+                <div class="fila-inline" style="justify-content: space-between;">
+                    <span>Constructor de columnas / atributos</span>
+                    <button type="button" class="btn-mini" id="btn-prop-add-campo">+ Agregar columna</button>
+                </div>
+                <div id="prop-campos-visual" class="campo-builder-list"></div>
+                <textarea id="prop-campos-texto" class="campo" rows="2" hidden></textarea>
+            </div>
         </div>
         <div class="fila-inline">
             <button type="submit" class="btn btn--primario">Aplicar</button>
@@ -497,6 +521,27 @@
         </div>
     </form>
 </dialog>
+
+{% if puede_editar %}
+<dialog id="dlg-entidad-form" class="visor-dialogo tarjeta">
+    <form id="form-entidad-dlg" class="dialogo-form">
+        <h2 id="entidad-dlg-titulo">Nueva entidad</h2>
+        <div id="entidad-coords-row" class="regla-grid" hidden>
+            <label class="campo-etiqueta">Latitud (WGS84)
+                <input id="entidad-lat" class="campo" type="number" step="any" placeholder="-17.777439">
+            </label>
+            <label class="campo-etiqueta">Longitud (WGS84)
+                <input id="entidad-lon" class="campo" type="number" step="any" placeholder="-63.190317">
+            </label>
+        </div>
+        <div id="entidad-campos-wrap" class="ficha-detalle-lista"></div>
+        <div class="fila-inline">
+            <button type="submit" class="btn btn--primario" id="btn-entidad-dlg-guardar">Agregar entidad</button>
+            <button type="button" class="btn" id="btn-entidad-dlg-cancelar">Cancelar</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
 
 {{ capas|json_script:"visor-capas-inicial" }}
 {{ campus_uagrm_geojson|json_script:"visor-campus-data" }}

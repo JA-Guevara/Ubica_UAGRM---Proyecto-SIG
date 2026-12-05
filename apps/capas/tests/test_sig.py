@@ -582,7 +582,11 @@ class MotorSigTests(TestCase):
         # 4. Visor e esquema OpenAPI reflejan los nuevos módulos SIG
         self._login('admin')
         r_visor = self.client.get(reverse('visor'))
-        for elem in ('data-tab="geoproceso"', 'id="btn-ir-xy"', 'id="btn-geo-buffer"', 'id="btn-topo-auditar"'):
+        for elem in (
+            'data-tab="geoproceso"', 'id="btn-ir-xy"', 'id="btn-geo-buffer"', 'id="btn-topo-auditar"',
+            'id="dlg-entidad-form"', 'id="btn-tabla-nueva-ent"', 'id="btn-tabla-eliminar-sel"',
+            'id="btn-prop-add-campo"', 'id="btn-nueva-capa-add-campo"',
+        ):
             self.assertContains(r_visor, elem)
         schema = self.client.get(reverse('api_schema')).json()
         self.assertIn('/api/sig/geoprocesos/buffer/', schema['paths'])

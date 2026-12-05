@@ -29,6 +29,8 @@
         </div>
         <div class="ficha-botones">
             <a class="btn btn--primario" href="{{ url_mapa }}">Ver en el mapa</a>
+            <a class="btn" target="_blank" rel="noopener noreferrer"
+               href="https://www.google.com/maps/dir/?api=1&destination={{ ambiente.lat|unlocalize }},{{ ambiente.lon|unlocalize }}">Navegar en Google Maps ↗</a>
             <button class="btn" type="button" id="compartir-ficha" data-url="{{ url_absoluta }}">Compartir</button>
         </div>
     </div>

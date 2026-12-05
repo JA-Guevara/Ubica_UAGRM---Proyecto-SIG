@@ -251,11 +251,17 @@
 .ventana-oficina-acciones {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
     margin-top: 8px;
 }
 
+.ventana-oficina-acciones a {
+    margin-top: 0;
+}
+
 .ventana-oficina .btn-popup-ruta {
+    margin-top: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -267,6 +273,8 @@
     color: var(--color-texto-titulo);
     font-size: 12.5px;
     font-weight: 700;
+    box-shadow: none;
+    text-decoration: none;
     cursor: pointer;
 }
 

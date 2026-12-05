@@ -212,7 +212,8 @@
                                 </td>
                                 <td>
                                     <div class="panel-acciones">
-                                        <a href="{% url 'visor' %}">Visualizar</a>
+                                        <a href="{% url 'visor' %}?capa={{ capa.key|urlencode }}">Visualizar</a>
+                                        <a href="{% url 'visor' %}?capa={{ capa.key|urlencode }}&amp;editar=1">Editar en ArcMap</a>
                                         {% if not capa.es_sistema %}
                                             <form method="post" action="{% url 'panel_capa_publicacion' capa.codigo %}">
                                                 {% csrf_token %}

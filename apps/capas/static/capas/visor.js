@@ -210,6 +210,27 @@
         return props.color || sim.color || "#1F6FEB";
     }
 
+    function urlGoogleMaps(lat, lon) {
+        return "https://www.google.com/maps/dir/?api=1&destination="
+            + encodeURIComponent(Number(lat).toFixed(6) + "," + Number(lon).toFixed(6));
+    }
+
+    function centroDeFeature(feat) {
+        if (!feat) return null;
+        var p = feat.properties || {};
+        if (p.lat !== undefined && p.lon !== undefined && p.lat !== null && p.lon !== null) {
+            return { lat: Number(p.lat), lng: Number(p.lon) };
+        }
+        if (feat.geometry) {
+            if (feat.geometry.type === "Point" && Array.isArray(feat.geometry.coordinates)) {
+                return { lat: Number(feat.geometry.coordinates[1]), lng: Number(feat.geometry.coordinates[0]) };
+            }
+            var b = window.L.geoJSON(feat).getBounds();
+            if (b && b.isValid()) return b.getCenter();
+        }
+        return null;
+    }
+
     function abrirFicha(meta, feat) {
         var dlg = document.getElementById("dlg-ficha");
         var tit = document.getElementById("dlg-ficha-titulo");
@@ -279,6 +300,16 @@
             link.hidden = false;
         } else {
             link.hidden = true;
+        }
+        var gmapsLink = document.getElementById("dlg-ficha-gmaps");
+        if (gmapsLink) {
+            var centro = centroDeFeature(feat);
+            if (centro && !Number.isNaN(centro.lat) && !Number.isNaN(centro.lng)) {
+                gmapsLink.href = urlGoogleMaps(centro.lat, centro.lng);
+                gmapsLink.hidden = false;
+            } else {
+                gmapsLink.hidden = true;
+            }
         }
         if (editLink) {
             if (puedeEditar && meta.key === "sys:ambientes" && props.codigo) {
@@ -407,7 +438,7 @@
                     window.L.DomEvent.stopPropagation(ev);
                     if (estado.identificar) abrirFicha(meta, feat);
                 });
-                if (estado.editando && lyr.pm) {
+                if (estado.editando && lyr.pm && document.getElementById("edit-capa") && key === document.getElementById("edit-capa").value) {
                     lyr.pm.enable();
                     lyr.on("pm:edit", function () {
                         estado.pendientes.push({
@@ -439,7 +470,14 @@
             .then(function (r) { return r.json(); })
             .then(function (fc) {
                 estado.datos[key] = fc;
+                if (fc && fc.capa) {
+                    var i = estado.capas.findIndex(function (c) { return c.key === key; });
+                    if (i >= 0) estado.capas[i] = fc.capa;
+                }
                 renderCapaEnMapa(key);
+                renderListaCapas();
+                llenarSelectores();
+                renderLeyenda();
                 if (document.getElementById("tabla-capa").value === key) renderTabla();
                 actualizarEnlaceLayout();
                 return fc;
@@ -623,6 +661,15 @@
                 document.getElementById("visor-tabla-panel").hidden = false;
                 renderTabla();
             }));
+            if (puedeEditar) {
+                var editSel = document.getElementById("edit-capa");
+                var editandoEsta = Boolean(estado.editando && editSel && editSel.value === meta.key);
+                var btnEditarCapa = boton(editandoEsta ? "Editando" : "Editar", function () {
+                    if (typeof activarEdicionDeCapa === "function") activarEdicionDeCapa(meta.key);
+                });
+                btnEditarCapa.classList.toggle("is-active", editandoEsta);
+                acc.appendChild(btnEditarCapa);
+            }
             var btnEtiq = boton("Etiq", function () {
                 estado.etiquetasPerm[meta.key] = !estado.etiquetasPerm[meta.key];
                 btnEtiq.classList.toggle("is-active", Boolean(estado.etiquetasPerm[meta.key]));
@@ -865,6 +912,71 @@
         lyr.eachLayer(function (sub) { if (sub.feature && sel.has(sub.feature.id)) grupo.addLayer(sub); });
         if (grupo.getBounds().isValid()) mapa.fitBounds(grupo.getBounds(), { padding: [30, 30], maxZoom: 18 });
     });
+
+    var btnGmapsSel = document.getElementById("btn-gmaps-sel");
+    if (btnGmapsSel) {
+        btnGmapsSel.addEventListener("click", function () {
+            var key = document.getElementById("tabla-capa").value;
+            var sel = estado.seleccion[key];
+            if (!sel || !sel.size) {
+                key = Object.keys(estado.seleccion).find(function (k) {
+                    return estado.seleccion[k] && estado.seleccion[k].size > 0;
+                }) || "";
+                sel = key ? estado.seleccion[key] : null;
+            }
+            var lyr = key ? estado.leaflet[key] : null;
+            if (!sel || !sel.size || !lyr) {
+                avisar("Selecciona primero un elemento en el mapa o en la tabla.", true);
+                return;
+            }
+            var grupo = window.L.featureGroup();
+            lyr.eachLayer(function (sub) { if (sub.feature && sel.has(sub.feature.id)) grupo.addLayer(sub); });
+            if (grupo.getBounds().isValid()) {
+                var c = grupo.getBounds().getCenter();
+                window.open(urlGoogleMaps(c.lat, c.lng), "_blank", "noopener,noreferrer");
+            }
+        });
+    }
+
+    var btnTablaNuevaEnt = document.getElementById("btn-tabla-nueva-ent");
+    if (btnTablaNuevaEnt) {
+        btnTablaNuevaEnt.addEventListener("click", function () {
+            var key = document.getElementById("tabla-capa").value;
+            var meta = estado.capas.find(function (c) { return c.key === key; });
+            if (!meta) return;
+            if (meta.tipo_geometria !== "Point") {
+                if (typeof activarEdicionDeCapa === "function") activarEdicionDeCapa(meta.key);
+                avisar("Para dibujar polígonos o líneas en «" + meta.nombre + "», usa las herramientas de dibujo del mapa y pulsa Guardar cambios.");
+                return;
+            }
+            var c = mapa.getCenter();
+            abrirModalEntidad(meta, {
+                modo: "directo",
+                pedirCoords: true,
+                lat: Number(c.lat.toFixed(6)),
+                lon: Number(c.lng.toFixed(6)),
+            });
+        });
+    }
+
+    var btnTablaEliminarSel = document.getElementById("btn-tabla-eliminar-sel");
+    if (btnTablaEliminarSel) {
+        btnTablaEliminarSel.addEventListener("click", function () {
+            var key = document.getElementById("tabla-capa").value;
+            var meta = estado.capas.find(function (c) { return c.key === key; });
+            var sel = Array.from(estado.seleccion[key] || []);
+            if (!sel.length) { avisar("Primero selecciona filas en la tabla para eliminar.", true); return; }
+            if (!window.confirm("¿Eliminar " + sel.length + " entidad(es) seleccionada(s) de «" + (meta ? meta.nombre : key) + "»?")) return;
+            Promise.all(sel.map(function (id) {
+                return postJson("/api/sig/capas/" + encodeURIComponent(key) + "/entidades/" + id + "/eliminar/", {});
+            })).then(function () {
+                estado.seleccion[key] = new Set();
+                return cargarCapa(key);
+            }).then(function () {
+                avisar("Eliminadas " + sel.length + " entidad(es).");
+            }).catch(function (e) { avisar(e.message, true); });
+        });
+    }
 
     // Búsqueda global (RF-17)
     document.getElementById("btn-sig-buscar").addEventListener("click", function () {
@@ -1164,40 +1276,140 @@
         });
     }
 
+    // Constructor visual de columnas/campos (compartido por + Capa vacía y Propiedades)
+    function agregarFilaCampoVisual(cont, campo) {
+        if (!cont) return;
+        var row = document.createElement("div");
+        row.className = "campo-builder-row";
+
+        var inpNom = document.createElement("input");
+        inpNom.type = "text";
+        inpNom.className = "campo cb-nombre";
+        inpNom.placeholder = "campo";
+        inpNom.value = (campo && campo.nombre) || "";
+
+        var selTipo = document.createElement("select");
+        selTipo.className = "campo cb-tipo";
+        ["texto", "entero", "decimal", "booleano", "fecha"].forEach(function (t) {
+            var o = document.createElement("option");
+            o.value = t;
+            o.textContent = t;
+            selTipo.appendChild(o);
+        });
+        selTipo.value = (campo && campo.tipo) || "texto";
+
+        var inpDom = document.createElement("input");
+        inpDom.type = "text";
+        inpDom.className = "campo cb-dominio";
+        inpDom.placeholder = "opc1,opc2 (opc.)";
+        inpDom.value = (campo && Array.isArray(campo.dominio)) ? campo.dominio.join(",") : "";
+
+        var lblOblig = document.createElement("label");
+        lblOblig.title = "Obligatorio";
+        lblOblig.style.fontSize = "11px";
+        lblOblig.style.display = "inline-flex";
+        lblOblig.style.alignItems = "center";
+        lblOblig.style.gap = "2px";
+        var chkOblig = document.createElement("input");
+        chkOblig.type = "checkbox";
+        chkOblig.className = "cb-obligatorio";
+        chkOblig.checked = Boolean(campo && campo.obligatorio);
+        lblOblig.append(chkOblig, document.createTextNode("Req"));
+
+        var btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "btn-mini";
+        btnDel.textContent = "×";
+        btnDel.addEventListener("click", function () { row.remove(); });
+
+        row.append(inpNom, selTipo, inpDom, lblOblig, btnDel);
+        cont.appendChild(row);
+    }
+
+    function renderConstructorCampos(cont, campos) {
+        if (!cont) return;
+        cont.replaceChildren();
+        (campos || []).forEach(function (c) { agregarFilaCampoVisual(cont, c); });
+    }
+
+    function leerConstructorCampos(cont) {
+        var campos = [];
+        if (!cont) return campos;
+        cont.querySelectorAll(".campo-builder-row").forEach(function (row) {
+            var nom = (row.querySelector(".cb-nombre").value || "").trim().replace(/[^a-zA-Z0-9_]/g, "_");
+            if (!nom) return;
+            var domRaw = row.querySelector(".cb-dominio").value || "";
+            campos.push({
+                nombre: nom,
+                etiqueta: nom,
+                tipo: row.querySelector(".cb-tipo").value || "texto",
+                obligatorio: Boolean(row.querySelector(".cb-obligatorio").checked),
+                dominio: domRaw.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+            });
+        });
+        return campos;
+    }
+
     // Crear / Importar / Propiedades de capa (Admin RF-01..RF-06)
     var btnNueva = document.getElementById("btn-nueva-capa");
     if (btnNueva) {
-        btnNueva.addEventListener("click", function () { document.getElementById("dlg-capa").showModal(); });
+        var boxCamposNueva = document.getElementById("nueva-capa-campos-visual");
+        var selPlantillaNueva = document.getElementById("dlg-capa-plantilla");
+        var btnAddCampoNueva = document.getElementById("btn-nueva-capa-add-campo");
+        if (btnAddCampoNueva) {
+            btnAddCampoNueva.addEventListener("click", function () {
+                agregarFilaCampoVisual(boxCamposNueva, { nombre: "", tipo: "texto", dominio: [], obligatorio: false });
+            });
+        }
+        if (selPlantillaNueva) {
+            selPlantillaNueva.addEventListener("change", function () {
+                var usaPl = Boolean(selPlantillaNueva.value);
+                document.getElementById("dlg-capa-geom").disabled = usaPl;
+                if (usaPl) {
+                    renderConstructorCampos(boxCamposNueva, []);
+                } else {
+                    renderConstructorCampos(boxCamposNueva, [
+                        { nombre: "codigo", tipo: "texto", dominio: [], obligatorio: false },
+                        { nombre: "nombre", tipo: "texto", dominio: [], obligatorio: true },
+                    ]);
+                }
+            });
+        }
+        btnNueva.addEventListener("click", function () {
+            document.getElementById("form-nueva-capa").reset();
+            document.getElementById("dlg-capa-geom").disabled = false;
+            renderConstructorCampos(boxCamposNueva, [
+                { nombre: "codigo", tipo: "texto", dominio: [], obligatorio: false },
+                { nombre: "nombre", tipo: "texto", dominio: [], obligatorio: true },
+            ]);
+            document.getElementById("dlg-capa").showModal();
+        });
         document.getElementById("dlg-capa-cerrar").addEventListener("click", function () { document.getElementById("dlg-capa").close(); });
         document.getElementById("form-nueva-capa").addEventListener("submit", function (ev) {
             ev.preventDefault();
-            var campos = [];
-            document.getElementById("dlg-capa-campos").value.split("\n").forEach(function (linea) {
-                var txt = linea.trim();
-                if (!txt) return;
-                var partes = txt.split(":");
-                campos.push({
-                    nombre: partes[0].trim(),
-                    etiqueta: partes[0].trim(),
-                    tipo: (partes[1] || "texto").trim(),
-                    obligatorio: false,
-                    dominio: partes[2] ? partes[2].split(",").map(function (s) { return s.trim(); }) : [],
-                });
-            });
+            var campos = leerConstructorCampos(boxCamposNueva);
+            var pubChk = document.getElementById("dlg-capa-publicar");
+            var editLuego = document.getElementById("dlg-capa-editar-luego");
             postJson("/api/sig/capas/crear/", {
-                plantilla: document.getElementById("dlg-capa-plantilla").value || null,
+                plantilla: selPlantillaNueva ? (selPlantillaNueva.value || null) : null,
                 nombre: document.getElementById("dlg-capa-nombre").value,
                 codigo: document.getElementById("dlg-capa-codigo").value,
                 tipo_geometria: document.getElementById("dlg-capa-geom").value,
                 campos: campos.length ? campos : null,
+                publicada: pubChk ? pubChk.checked : true,
+                visible: true,
             }).then(function (d) {
                 document.getElementById("dlg-capa").close();
                 estado.capas.push(d.capa);
                 renderListaCapas();
                 llenarSelectores();
                 renderLeyenda();
-                cargarCapa(d.capa.key);
-                avisar("Capa «" + d.capa.nombre + "» creada en WGS84.");
+                return cargarCapa(d.capa.key).then(function () {
+                    avisar("Capa «" + d.capa.nombre + "» creada en WGS84.");
+                    if (editLuego && editLuego.checked && typeof activarEdicionDeCapa === "function") {
+                        activarEdicionDeCapa(d.capa.key);
+                    }
+                });
             }).catch(function (e) { avisar(e.message, true); });
         });
     }
@@ -1291,10 +1503,15 @@
         selCat.value = sim.campo || "";
         selEt.value = sim.campo_etiqueta || "";
         document.getElementById("prop-admin-campos").hidden = !esAdmin;
-        document.getElementById("prop-campos-texto").value = (meta.campos || []).map(function (c) {
-            return c.nombre + ":" + c.tipo + (c.dominio && c.dominio.length ? ":" + c.dominio.join(",") : "");
-        }).join("\n");
+        renderConstructorCampos(document.getElementById("prop-campos-visual"), meta.campos || []);
         dlg.showModal();
+    }
+
+    var btnAddCampoProp = document.getElementById("btn-prop-add-campo");
+    if (btnAddCampoProp) {
+        btnAddCampoProp.addEventListener("click", function () {
+            agregarFilaCampoVisual(document.getElementById("prop-campos-visual"), { nombre: "", tipo: "texto", dominio: [], obligatorio: false });
+        });
     }
 
     var btnPropCerrar = document.getElementById("dlg-prop-cerrar");
@@ -1306,19 +1523,7 @@
         formProp.addEventListener("submit", function (ev) {
             ev.preventDefault();
             var key = document.getElementById("prop-capa-key").value;
-            var campos = [];
-            document.getElementById("prop-campos-texto").value.split("\n").forEach(function (linea) {
-                var t = linea.trim();
-                if (!t) return;
-                var p = t.split(":");
-                campos.push({
-                    nombre: p[0].trim(),
-                    etiqueta: p[0].trim(),
-                    tipo: (p[1] || "texto").trim(),
-                    obligatorio: false,
-                    dominio: p[2] ? p[2].split(",").map(function (s) { return s.trim(); }) : [],
-                });
-            });
+            var campos = leerConstructorCampos(document.getElementById("prop-campos-visual"));
             var propPubChk = document.getElementById("prop-publicada");
             postJson("/api/sig/capas/" + encodeURIComponent(key) + "/propiedades/", {
                 nombre: document.getElementById("prop-nombre").value,
@@ -1336,13 +1541,15 @@
                 var idx = estado.capas.findIndex(function (c) { return c.key === key; });
                 if (idx >= 0) estado.capas[idx] = d.capa;
                 renderListaCapas();
+                llenarSelectores();
                 renderCapaEnMapa(key);
                 renderLeyenda();
+                avisar("Propiedades y columnas actualizadas.");
             }).catch(function (e) { avisar(e.message, true); });
         });
     }
 
-    // Edición Geoman (RF-11..RF-16)
+    // Edición Geoman (RF-11..RF-16) + Formulario dinámico de entidad
     function actualizarPanelPendientes() {
         var box = document.getElementById("edicion-pendientes");
         var cnt = document.getElementById("edicion-conteo");
@@ -1351,55 +1558,196 @@
         box.hidden = estado.pendientes.length === 0;
     }
 
+    var contextoEntidadDlg = null;
+    function abrirModalEntidad(meta, opciones) {
+        var dlg = document.getElementById("dlg-entidad-form");
+        var tit = document.getElementById("entidad-dlg-titulo");
+        var coordsRow = document.getElementById("entidad-coords-row");
+        var wrap = document.getElementById("entidad-campos-wrap");
+        if (!dlg || !wrap) return;
+        contextoEntidadDlg = { meta: meta, opciones: opciones || {} };
+        tit.textContent = "Nueva entidad · " + meta.nombre + " (" + meta.tipo_geometria + ")";
+        coordsRow.hidden = !(opciones && opciones.pedirCoords);
+        if (opciones && opciones.pedirCoords) {
+            document.getElementById("entidad-lat").value = opciones.lat !== undefined ? opciones.lat : "";
+            document.getElementById("entidad-lon").value = opciones.lon !== undefined ? opciones.lon : "";
+        }
+
+        wrap.replaceChildren();
+        var campos = (meta.campos || []).filter(function (c) {
+            return c.nombre !== "area_m2" && c.nombre !== "longitud_m" && c.nombre !== "id" && c.nombre !== "lat" && c.nombre !== "lon";
+        });
+        if (!campos.length) {
+            campos = [{ nombre: "nombre", etiqueta: "Nombre / Descripción", tipo: "texto", obligatorio: false, dominio: [] }];
+        }
+        campos.forEach(function (c) {
+            var lbl = document.createElement("label");
+            lbl.className = "campo-etiqueta";
+            lbl.textContent = (c.etiqueta || c.nombre) + (c.obligatorio ? " *" : "");
+            var ctrl;
+            if (c.dominio && c.dominio.length) {
+                ctrl = document.createElement("select");
+                ctrl.className = "campo ent-dlg-campo";
+                if (!c.obligatorio) {
+                    var o0 = document.createElement("option");
+                    o0.value = "";
+                    o0.textContent = "— Seleccionar —";
+                    ctrl.appendChild(o0);
+                }
+                c.dominio.forEach(function (valDom) {
+                    var o = document.createElement("option");
+                    o.value = valDom;
+                    o.textContent = valDom;
+                    ctrl.appendChild(o);
+                });
+            } else if (c.tipo === "booleano") {
+                ctrl = document.createElement("select");
+                ctrl.className = "campo ent-dlg-campo";
+                [["false", "No"], ["true", "Sí"]].forEach(function (par) {
+                    var o = document.createElement("option");
+                    o.value = par[0];
+                    o.textContent = par[1];
+                    ctrl.appendChild(o);
+                });
+            } else {
+                ctrl = document.createElement("input");
+                ctrl.className = "campo ent-dlg-campo";
+                ctrl.type = (c.tipo === "entero" || c.tipo === "decimal") ? "number" : (c.tipo === "fecha" ? "date" : "text");
+                if (c.tipo === "decimal") ctrl.step = "any";
+                if (c.nombre === "codigo") {
+                    ctrl.value = (opciones && opciones.codigoSugerido) || ("SIG-" + Date.now().toString().slice(-6));
+                }
+            }
+            ctrl.dataset.campoNombre = c.nombre;
+            ctrl.dataset.campoTipo = c.tipo || "texto";
+            if (c.obligatorio) ctrl.required = true;
+            lbl.appendChild(ctrl);
+            wrap.appendChild(lbl);
+        });
+        dlg.showModal();
+    }
+
+    var formEntDlg = document.getElementById("form-entidad-dlg");
+    var btnEntCancel = document.getElementById("btn-entidad-dlg-cancelar");
+    if (btnEntCancel) {
+        btnEntCancel.addEventListener("click", function () {
+            if (contextoEntidadDlg && contextoEntidadDlg.opciones && contextoEntidadDlg.opciones.layer) {
+                mapa.removeLayer(contextoEntidadDlg.opciones.layer);
+            }
+            contextoEntidadDlg = null;
+            document.getElementById("dlg-entidad-form").close();
+        });
+    }
+    if (formEntDlg) {
+        formEntDlg.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            if (!contextoEntidadDlg) return;
+            var meta = contextoEntidadDlg.meta;
+            var ops = contextoEntidadDlg.opciones;
+            var attrs = {};
+            formEntDlg.querySelectorAll(".ent-dlg-campo").forEach(function (ctrl) {
+                var nom = ctrl.dataset.campoNombre;
+                var val = ctrl.value;
+                if (ctrl.dataset.campoTipo === "booleano") {
+                    attrs[nom] = val === "true";
+                } else if (val !== "") {
+                    attrs[nom] = val;
+                }
+            });
+            document.getElementById("dlg-entidad-form").close();
+
+            if (ops.modo === "geoman") {
+                estado.pendientes.push({
+                    tipo: "crear",
+                    capa: meta.key,
+                    geometry: ops.geometry,
+                    atributos: attrs,
+                    layer: ops.layer,
+                });
+                actualizarPanelPendientes();
+                avisar("Entidad dibujada en «" + meta.nombre + "». Pulsa «Guardar cambios» para confirmar en PostGIS.");
+            } else {
+                var latVal = ops.pedirCoords ? Number(document.getElementById("entidad-lat").value) : ops.lat;
+                var lonVal = ops.pedirCoords ? Number(document.getElementById("entidad-lon").value) : ops.lon;
+                postJson("/api/sig/capas/" + encodeURIComponent(meta.key) + "/entidades/", {
+                    lat: latVal,
+                    lon: lonVal,
+                    atributos: attrs,
+                }).then(function () {
+                    return cargarCapa(meta.key);
+                }).then(function () {
+                    avisar("Entidad guardada en «" + meta.nombre + "».");
+                }).catch(function (e) { avisar(e.message, true); });
+            }
+            contextoEntidadDlg = null;
+        });
+    }
+
+    function configurarHerramientasEdicion() {
+        if (!puedeEditar || !mapa.pm) return;
+        var btnEdit = document.getElementById("btn-toggle-edicion");
+        if (btnEdit) btnEdit.textContent = estado.editando ? "Desactivar edición" : "Activar edición";
+        mapa.pm.removeControls();
+        if (estado.editando) {
+            var key = document.getElementById("edit-capa").value;
+            var meta = estado.capas.find(function (c) { return c.key === key; });
+            var snap = document.getElementById("chk-snapping").checked;
+            mapa.pm.addControls({
+                position: "topleft",
+                drawMarker: meta && meta.tipo_geometria === "Point",
+                drawPolyline: meta && meta.tipo_geometria === "LineString",
+                drawPolygon: meta && meta.tipo_geometria === "Polygon",
+                drawCircle: false,
+                drawRectangle: false,
+                drawCircleMarker: false,
+                drawText: false,
+                editMode: true,
+                dragMode: true,
+                removalMode: true,
+            });
+            mapa.pm.setGlobalOptions({ snappable: snap, snapDistance: 15 });
+            if (meta) {
+                avisar("Edición activa sobre «" + meta.nombre + "» (" + meta.tipo_geometria + "). Dibuja en el mapa y pulsa Guardar cambios.");
+            }
+        }
+        renderListaCapas();
+        estado.capas.forEach(function (c) { renderCapaEnMapa(c.key); });
+    }
+
+    function activarEdicionDeCapa(capaKey) {
+        if (!puedeEditar) return;
+        var tabEd = document.querySelector('.visor-tab[data-tab="edicion"]');
+        if (tabEd) tabEd.click();
+        var meta = estado.capas.find(function (c) { return c.key === capaKey; });
+        if (meta && !meta.visible) meta.visible = true;
+        var sel = document.getElementById("edit-capa");
+        if (sel) sel.value = capaKey;
+        estado.editando = true;
+        configurarHerramientasEdicion();
+    }
+
     if (puedeEditar && mapa.pm) {
         var btnEdit = document.getElementById("btn-toggle-edicion");
+        var selEditCapa = document.getElementById("edit-capa");
+        if (selEditCapa) {
+            selEditCapa.addEventListener("change", function () {
+                if (estado.editando) configurarHerramientasEdicion();
+            });
+        }
         btnEdit.addEventListener("click", function () {
             estado.editando = !estado.editando;
-            btnEdit.textContent = estado.editando ? "Desactivar edición" : "Activar edición";
-            if (estado.editando) {
-                var key = document.getElementById("edit-capa").value;
-                var meta = estado.capas.find(function (c) { return c.key === key; });
-                var snap = document.getElementById("chk-snapping").checked;
-                mapa.pm.addControls({
-                    position: "topleft",
-                    drawMarker: meta && meta.tipo_geometria === "Point",
-                    drawPolyline: meta && meta.tipo_geometria === "LineString",
-                    drawPolygon: meta && meta.tipo_geometria === "Polygon",
-                    drawCircle: false,
-                    drawRectangle: false,
-                    drawCircleMarker: false,
-                    drawText: false,
-                    editMode: true,
-                    dragMode: true,
-                    removalMode: true,
-                });
-                mapa.pm.setGlobalOptions({ snappable: snap, snapDistance: 15 });
-            } else {
-                mapa.pm.removeControls();
-            }
-            estado.capas.forEach(function (c) { renderCapaEnMapa(c.key); });
+            configurarHerramientasEdicion();
         });
 
         mapa.on("pm:create", function (e) {
             var key = document.getElementById("edit-capa").value;
             var meta = estado.capas.find(function (c) { return c.key === key; });
-            var attrs = {};
-            if (meta && meta.campos && meta.campos.length) {
-                var nombreVal = window.prompt("Nombre / descripción para la nueva entidad en " + meta.nombre + ":", "");
-                if (nombreVal === null) { mapa.removeLayer(e.layer); return; }
-                attrs.nombre = nombreVal;
-                if (meta.campos.some(function (c) { return c.nombre === "codigo"; })) {
-                    attrs.codigo = "SIG-" + Date.now().toString().slice(-6);
-                }
-            }
-            estado.pendientes.push({
-                tipo: "crear",
-                capa: key,
-                geometry: e.layer.toGeoJSON().geometry,
-                atributos: attrs,
+            if (!meta) { mapa.removeLayer(e.layer); return; }
+            abrirModalEntidad(meta, {
+                modo: "geoman",
                 layer: e.layer,
+                geometry: e.layer.toGeoJSON().geometry,
             });
-            actualizarPanelPendientes();
         });
 
         mapa.on("pm:remove", function (e) {
@@ -1449,17 +1797,15 @@
         document.getElementById("btn-crear-gps").addEventListener("click", function () {
             if (!navigator.geolocation) { avisar("GPS no disponible.", true); return; }
             var key = document.getElementById("edit-capa").value;
+            var meta = estado.capas.find(function (c) { return c.key === key; });
+            if (!meta) return;
             navigator.geolocation.getCurrentPosition(function (pos) {
-                var nom = window.prompt("Nombre del punto en tu ubicación GPS:", "Punto GPS");
-                if (nom === null) return;
-                postJson("/api/sig/capas/" + encodeURIComponent(key) + "/entidades/", {
+                abrirModalEntidad(meta, {
+                    modo: "directo",
                     lat: pos.coords.latitude,
                     lon: pos.coords.longitude,
-                    atributos: { nombre: nom, codigo: "GPS-" + Date.now().toString().slice(-6) },
-                }).then(function () {
-                    cargarCapa(key);
-                    avisar("Punto GPS guardado en «" + key + "».");
-                }).catch(function (e) { avisar(e.message, true); });
+                    codigoSugerido: "GPS-" + Date.now().toString().slice(-6),
+                });
             }, function () { avisar("No se obtuvo permiso de ubicación GPS.", true); });
         });
 
@@ -1806,8 +2152,23 @@
     llenarSelectores();
     renderLeyenda();
     Promise.all(estado.capas.map(function (c) { return cargarCapa(c.key); })).then(function () {
-        var grupo = window.L.featureGroup(Object.keys(estado.leaflet).map(function (k) { return estado.leaflet[k]; }));
-        if (grupo.getBounds().isValid()) mapa.fitBounds(grupo.getBounds(), { padding: [24, 24], maxZoom: 18 });
+        var qs = new URLSearchParams(window.location.search);
+        var capaInicial = qs.get("capa");
+        if (capaInicial && estado.capas.some(function (c) { return c.key === capaInicial; })) {
+            document.getElementById("tabla-capa").value = capaInicial;
+            document.getElementById("visor-tabla-panel").hidden = false;
+            renderTabla();
+            if (qs.get("editar") === "1" && puedeEditar && typeof activarEdicionDeCapa === "function") {
+                activarEdicionDeCapa(capaInicial);
+            }
+            var lyrIni = estado.leaflet[capaInicial];
+            if (lyrIni && lyrIni.getBounds && lyrIni.getBounds().isValid()) {
+                mapa.fitBounds(lyrIni.getBounds(), { padding: [24, 24], maxZoom: 18 });
+            }
+        } else {
+            var grupo = window.L.featureGroup(Object.keys(estado.leaflet).map(function (k) { return estado.leaflet[k]; }));
+            if (grupo.getBounds().isValid()) mapa.fitBounds(grupo.getBounds(), { padding: [24, 24], maxZoom: 18 });
+        }
         actualizarEnlaceLayout();
     });
 }());

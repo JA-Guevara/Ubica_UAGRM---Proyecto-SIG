@@ -251,6 +251,21 @@
 
     if (locateBtn) locateBtn.addEventListener("click", obtenerUbicacion);
 
+    function urlGoogleMaps(lat, lon) {
+        return "https://www.google.com/maps/dir/?api=1&destination="
+            + encodeURIComponent(Number(lat).toFixed(6) + "," + Number(lon).toFixed(6));
+    }
+
+    function crearEnlaceGoogleMaps(lat, lon, texto, clase) {
+        const enlace = document.createElement("a");
+        enlace.href = urlGoogleMaps(lat, lon);
+        enlace.target = "_blank";
+        enlace.rel = "noopener noreferrer";
+        if (clase) enlace.className = clase;
+        enlace.textContent = texto || "Google Maps ↗";
+        return enlace;
+    }
+
     function trazarRutaHacia(ambiente) {
         if (!ambiente || !ambiente.geometry || !ambiente.geometry.coordinates) return;
         const destLon = ambiente.geometry.coordinates[0];
@@ -294,13 +309,21 @@
                 mostrarMensajeEstado(
                     "Ruta a «" + ambiente.properties.nombre + "» " + origenTxt + ": "
                     + d.distancia_m + " m (~" + d.tiempo_min + " min a pie)" + tramos,
-                    [{
-                        label: "Limpiar ruta",
-                        onClick: function () {
-                            if (capaRutaPortal) { mapa.removeLayer(capaRutaPortal); capaRutaPortal = null; }
-                            if (estadoMapa) estadoMapa.hidden = true;
+                    [
+                        {
+                            label: "Navegar en Google Maps ↗",
+                            onClick: function () {
+                                window.open(urlGoogleMaps(destLat, destLon), "_blank", "noopener,noreferrer");
+                            }
+                        },
+                        {
+                            label: "Limpiar ruta",
+                            onClick: function () {
+                                if (capaRutaPortal) { mapa.removeLayer(capaRutaPortal); capaRutaPortal = null; }
+                                if (estadoMapa) estadoMapa.hidden = true;
+                            }
                         }
-                    }]
+                    ]
                 );
             })
             .catch(function () {});
@@ -368,6 +391,13 @@
             trazarRutaHacia(ambiente);
         });
         accionesPop.appendChild(btnRuta);
+
+        const coordsGmaps = ambiente.geometry && ambiente.geometry.coordinates;
+        if (coordsGmaps) {
+            accionesPop.appendChild(
+                crearEnlaceGoogleMaps(coordsGmaps[1], coordsGmaps[0], "Navegar (Google Maps) ↗", "btn-popup-ruta")
+            );
+        }
 
         const enlace = document.createElement("a");
         enlace.href = propiedades.url_ficha;
@@ -489,6 +519,19 @@
                 wrap.appendChild(b);
             });
             box.appendChild(wrap);
+        }
+
+        if (feature.geometry) {
+            const limitesEd = window.L.geoJSON(feature).getBounds();
+            if (limitesEd && limitesEd.isValid()) {
+                const centroEd = limitesEd.getCenter();
+                const accionesEd = document.createElement("div");
+                accionesEd.className = "ventana-oficina-acciones";
+                accionesEd.appendChild(
+                    crearEnlaceGoogleMaps(centroEd.lat, centroEd.lng, "Navegar al edificio (Google Maps) ↗", "btn-popup-ruta")
+                );
+                box.appendChild(accionesEd);
+            }
         }
         return box;
     }
